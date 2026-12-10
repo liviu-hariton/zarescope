@@ -285,6 +285,15 @@ void MainWindow::pullData() {
         m_tab = Tab::Aircraft;
     }
     m_wasAdsbActive = m_status.adsbActive;
+    // A preset's gain ends when the stick leaves the preset's frequency.
+    const device::PresetGainView gainView{
+        .deviceOpen = m_status.isDevice && m_status.state == ReceiverState::Running,
+        .centerFrequencyHz = m_status.deviceSettings.centerFrequencyHz,
+        .sampleRateSps = m_status.deviceSettings.sampleRateSps,
+        .gainTenthsDb = m_status.deviceSettings.gainTenthsDb};
+    if (const auto previous = m_presetGain.update(gainView)) {
+        receiver.setGain(*previous);
+    }
     // Satellites: the latest passes, and a notification before each one.
     if (m_services.satellites != nullptr) {
         m_satellites = m_services.satellites->snapshot();
@@ -354,6 +363,15 @@ void MainWindow::applyPreset(const device::Preset& preset) {
     if (preset.sampleRateSps != 0 && m_status.isDevice &&
         preset.sampleRateSps != m_status.deviceSettings.sampleRateSps) {
         m_services.receiver->setSampleRate(preset.sampleRateSps);
+    }
+    // The preset's gain holds while the stick stays on it (PresetGain); a
+    // preset without one puts the user's gain back at once.
+    if (preset.maxGain && m_status.isDevice && !m_status.gainsTenthsDb.empty()) {
+        const int highest = std::ranges::max(m_status.gainsTenthsDb);
+        m_presetGain.begin(preset.frequencyHz, highest, m_status.deviceSettings.gainTenthsDb);
+        m_services.receiver->setGain(highest);
+    } else if (const auto previous = m_presetGain.end()) {
+        m_services.receiver->setGain(*previous);
     }
     setMode(preset.mode);
     if (preset.bandwidthHz > 0.0) {

@@ -53,6 +53,13 @@ std::optional<std::vector<Preset>> parsePresets(std::string_view text, std::stri
             preset.mode = *mode;
             preset.bandwidthHz = entry.value("bandwidthHz", 0.0);
             preset.sampleRateSps = entry.value("sampleRateSps", 0U);
+            if (entry.contains("gain")) {
+                if (entry.at("gain") != "max") {
+                    error = "presets: \"" + preset.id + "\" has an unknown gain (only \"max\")";
+                    return std::nullopt;
+                }
+                preset.maxGain = true;
+            }
             if (preset.id.empty() || !ids.insert(preset.id).second) {
                 error = "presets: ids must be unique and non-empty (\"" + preset.id + "\")";
                 return std::nullopt;

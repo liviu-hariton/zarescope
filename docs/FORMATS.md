@@ -92,6 +92,8 @@ SatDump and most SDR tools read this format as "cu8" / "u8 IQ".
 | `frequencyHz` | integer | the frequency to listen to, > 0 |
 | `mode` | string | `wfm`, `nfm`, `am` or `off` (`off` for data signals such as ADS-B and Meteor, decoded in later milestones) |
 | `bandwidthHz` | number, optional | channel width; missing or 0 = the mode's default |
+| `sampleRateSps` | integer, optional | sample rate the stick switches to; missing or 0 = keep the current one (ADS-B uses 2000000) |
+| `gain` | string, optional | `max` = the tuner's highest gain while the stick stays on the preset; the previous gain comes back when it leaves (unless the user picked another gain by hand). Missing = keep the current gain. Any other value is refused. |
 
 ## Satellite catalog (read)
 

@@ -448,3 +448,14 @@ Architecture choices and notable trade-offs, newest last. Each entry gives the d
   - Lowering the gain automatically: it would fight the user's setting and hide the cause.
   - Hardware AGC in the RTL2832U (`rtlsdr_set_agc_mode`): it scales digitally after the ADC, so it can't prevent the clipping.
   - A peak-level meter: the share of clipped samples is what predicts false signals, and it is a number a newcomer can act on ("bring it to 0 %").
+
+## 2026-12-10 — The ADS-B preset uses the tuner's highest gain, and gives the gain back
+
+- **Decision.** A preset may ask for `"gain": "max"` (`docs/FORMATS.md`); the ADS-B preset does. Picking it sets the tuner's highest gain (49.6 dB on the R820T/R828D). `device::PresetGain` remembers the gain from before and puts it back when the stick leaves the preset: once the stick has been seen on 1090 MHz at that gain, tuning away (by hand, through another preset, or for a satellite pass) restores the earlier gain, automatic included.
+  - **The user's choice wins.** Moving the gain by hand while on the preset ends it: the new gain stays, nothing is restored. Closing the device forgets it.
+  - **Not automatic gain control.** The gain changes only because the user picked the preset, so this keeps the rule from the clipping decision above: the app never changes the gain on its own.
+- **Why.** The second live ADS-B attempt (kit dipole) showed that at a manual 42.1 dB the noise at 1090 MHz stays under one converter step (−45 dBFS median); weak replies disappear in quantisation. Automatic gain gave −29 dBFS, about where dump1090 expects it, and dump1090 starts at the highest gain for the same reason. The preset used to keep whatever gain was set, often a low one picked to stop FM overload, which leaves the Aircraft tab nearly deaf. If the highest gain does clip at some location, the overload chip says so, and moving the gain by hand keeps the new value.
+- **Rejected.**
+  - Automatic (tuner AGC) for ADS-B: it worked in this test, but it chases strong nearby signals and gives no fixed level to compare across sessions.
+  - A fixed gain value in `presets.json`: the gain steps differ between tuners, and "highest" means the same thing on all of them.
+  - Leaving the highest gain in place after ADS-B: it overloads the converter near FM stations, which is where the user goes next.

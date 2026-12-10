@@ -25,6 +25,7 @@
 #include "app/Settings.h"
 #include "app/UpdateCheck.h"
 #include "decoders/adsb/AircraftStore.h"
+#include "device/PresetGain.h"
 #include "device/Presets.h"
 #include "device/Receiver.h"
 #include "dsp/AudioDemodulator.h"
@@ -249,7 +250,8 @@ private:
     // Listening: the VFO (absolute frequency) and the demodulator settings.
     dsp::DemodSettings m_demod;
     int64_t m_vfoHz = 0;
-    std::string m_sourceKey;  // detects a newly opened source
+    std::string m_sourceKey;          // detects a newly opened source
+    device::PresetGain m_presetGain;  // a preset's gain, and the user's to put back
 
     // Popups are opened from inside the bars but live at window level.
     bool m_openDevices = false;

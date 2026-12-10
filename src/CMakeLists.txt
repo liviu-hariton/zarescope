@@ -45,6 +45,7 @@ add_library(zarescope_device STATIC
     device/FileSource.cpp
     device/IqMetadata.cpp
     device/IqRecorder.cpp
+    device/PresetGain.cpp
     device/Presets.cpp
     device/Receiver.cpp
     device/RtlSdrSource.cpp

@@ -3,7 +3,8 @@
 // Presets: ready-made settings for common things to listen to, read from
 // resources/presets.json (format: docs/FORMATS.md).
 //
-// A preset holds data only: an id, a frequency, a mode and a channel width.
+// A preset holds data only: an id, a frequency, a mode, a channel width and,
+// optionally, a sample rate and a gain.
 // Its name and description are UI text and come from the string table by
 // id, so they exist in every language.
 
@@ -26,6 +27,9 @@ struct Preset {
     dsp::DemodMode mode = dsp::DemodMode::Off;
     double bandwidthHz = 0.0;    // 0 = the mode's default
     uint32_t sampleRateSps = 0;  // 0 = keep the current rate (ADS-B needs 2 MS/s)
+    // The tuner's highest gain while on this preset (PresetGain puts the
+    // user's gain back afterwards). False = keep the current gain.
+    bool maxGain = false;
 };
 
 // Parses the presets file's text. Returns std::nullopt and fills `error`
