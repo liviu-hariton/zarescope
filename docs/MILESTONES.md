@@ -73,7 +73,7 @@ This file records each milestone: what it delivers, its acceptance criteria, and
 - The line icons are drawn with primitives. The 24-grid SVG set in `design/icons` needs an SVG rasterizer (nanosvg), planned for when more icons are needed.
 - The frequency display shows the integer MHz part at its natural width (98 vs 100), so the highest digits appear only when the value needs them.
 
-## M2 — Listening: wideband FM, narrowband FM, AM 🟡 (built and tested on synthetic signals; listening to a real station waits for the stick)
+## M2 — Listening: wideband FM, narrowband FM, AM ✅ (listened to live 2026-12-10)
 
 - [x] Chain:
   1. frequency shift (NCO);
@@ -93,7 +93,18 @@ This file records each milestone: what it delivers, its acceptance criteria, and
 | Criterion | Status |
 |---|---|
 | A synthetic FM signal modulated by a tone demodulates to that tone | ✅ `test_audio.cpp`: 1 kHz at full scale within 10 %; a neighbour 400 kHz away rejected; NFM and AM too |
-| An FM station sounds clean | ⏳ waits for the stick. Open it, pick the FM radio preset and choose WFM. |
+| An FM station sounds clean | ✅ 2026-12-10, RTL-SDR Blog V4, kit dipole indoors: 105.4, 101.8 and 97.7 MHz on WFM, gain 12.5 dB, heard clean (see below) |
+
+**Live check (2026-12-10).** Each station was recorded for 8 s and run through `dsp::AudioDemodulator`, then listened to live in the app.
+
+| Station | Gain | Samples clipped | Audio | 19 kHz pilot | Stereo / RDS above the noise |
+|---|---|---|---|---|---|
+| 105.4 MHz (strong) | 12.5 dB | 0 % | −14 dBFS RMS, no clipping | +66 dB | +25 / +23 dB |
+| 105.4 MHz | automatic | 73 % | −14 dBFS RMS, no clipping | +58 dB | +18 / +15 dB |
+| 101.8 MHz (weak) | 12.5 dB | 0 % | −11 dBFS RMS, no clipping | +47 dB | +12 / +9 dB |
+| 101.8 MHz | automatic | 48 % | −11 dBFS RMS, no clipping | +45 dB | +5 / +5 dB |
+
+Converter clipping barely touches mono FM: FM carries its information in the phase, which survives a clipped amplitude. It costs 7–8 dB in the stereo and RDS parts of the multiplex, which will matter if stereo or RDS decoding is added. The pilot and RDS figures come from a plain FM discriminator, outside the app's chain.
 
 **Costs.** At 2.4 MS/s on the M4, one core: WFM 2.5 %, NFM and AM 1.3 %, the spectrum 0.6 %.
 
