@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui/HelpView.h"
+#include "ui/Format.h"
 
 #include <algorithm>
 #include <cctype>
@@ -193,8 +194,7 @@ HelpView::Actions HelpView::draw(UiKit& ui, ImVec2 pos, ImVec2 size, const Guide
             std::string label = b.label;
             std::string text = b.text;
             for (std::string* s : {&label, &text}) {
-                std::transform(s->begin(), s->end(), s->begin(),
-                               [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+                *s = upperCase(*s);
             }
             ui.drawText(drawList, TypeRole::Caption, at, ui.color("text/secondary"), label);
             ui.drawText(drawList, TypeRole::Caption, ImVec2(at.x + kLabelPx + ui.spacing("16"), at.y),

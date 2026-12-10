@@ -61,6 +61,11 @@ int decimalsFor(double step);
 // "36 000" with a thin space between thousands and a true minus sign.
 std::string formatThousands(int value);
 
+// Upper case for captions, the Romanian letters included (ă â î ș ț and
+// their cedilla look-alikes; std::toupper only knows ASCII): "Distanță" →
+// "DISTANȚĂ".
+std::string upperCase(std::string_view text);
+
 // "−42.3" with a true minus sign (DESIGN.md §3), `decimals` places.
 std::string formatSigned(double value, int decimals);
 

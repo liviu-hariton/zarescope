@@ -3,9 +3,12 @@
 #include "ui/Format.h"
 
 #include <algorithm>
+#include <array>
+#include <cctype>
 #include <cmath>
 #include <cstdlib>
 #include <format>
+#include <utility>
 
 namespace zarescope::ui {
 
@@ -114,6 +117,38 @@ std::string formatPercentOfSamples(double fraction) {
         return "<0.01 %";
     }
     return percent < 1.0 ? std::format("{:.2f} %", percent) : std::format("{:.1f} %", percent);
+}
+
+std::string upperCase(std::string_view text) {
+    // UTF-8 pairs: lower case → upper case.
+    static constexpr std::array<std::pair<std::string_view, std::string_view>, 7> kPairs{{
+        {"\u0103", "\u0102"},  // ă Ă
+        {"\u00e2", "\u00c2"},  // â Â
+        {"\u00ee", "\u00ce"},  // î Î
+        {"\u0219", "\u0218"},  // ș Ș
+        {"\u021b", "\u021a"},  // ț Ț
+        {"\u015f", "\u015e"},  // ş Ş
+        {"\u0163", "\u0162"},  // ţ Ţ
+    }};
+    std::string out;
+    out.reserve(text.size());
+    for (size_t i = 0; i < text.size();) {
+        bool replaced = false;
+        for (const auto& [lower, upper] : kPairs) {
+            if (text.substr(i, lower.size()) == lower) {
+                out += upper;
+                i += lower.size();
+                replaced = true;
+                break;
+            }
+        }
+        if (!replaced) {
+            const auto c = static_cast<unsigned char>(text[i]);
+            out += c < 0x80 ? static_cast<char>(std::toupper(c)) : text[i];
+            ++i;
+        }
+    }
+    return out;
 }
 
 double niceStep(double span, int targetTicks) {

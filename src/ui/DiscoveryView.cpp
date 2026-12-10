@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui/DiscoveryView.h"
+#include "ui/Format.h"
 
 #include <algorithm>
 #include <array>
@@ -53,12 +54,7 @@ constexpr std::array<Category, 4> kCategories{{
      1},
 }};
 
-std::string upper(std::string_view text) {
-    std::string out(text);
-    std::transform(out.begin(), out.end(), out.begin(),
-                   [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
-    return out;
-}
+std::string upper(std::string_view text) { return upperCase(text); }
 
 }  // namespace
 

@@ -135,9 +135,7 @@ void AircraftView::drawTable(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::Air
         if (name[0] != '#') {
             ImGui::PushFont(ui.face(TypeRole::Caption).font, ui.face(TypeRole::Caption).sizePx);
             ImGui::PushStyleColor(ImGuiCol_Text, ui.colorVec("text/secondary"));
-            std::string upper = name;
-            std::transform(upper.begin(), upper.end(), upper.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+            const std::string upper = upperCase(name);
             // Numeric columns (altitude onwards) are right-aligned, like their values.
             if (column >= 2) {
                 const float textWidth = ImGui::CalcTextSize(upper.c_str()).x;

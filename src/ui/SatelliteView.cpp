@@ -262,9 +262,7 @@ void SatelliteView::drawCard(UiKit& ui, ImVec2 pos, float width, const sat::Plan
     if (const sat::Satellite* satellite = findSatellite(catalog, next.noradId);
         satellite != nullptr && !satellite->downlinks.empty()) {
         const auto& link = satellite->downlinks.front();
-        std::string mode = link.mode;
-        std::transform(mode.begin(), mode.end(), mode.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        const std::string mode = upperCase(link.mode);
         ui.drawText(drawList, TypeRole::MonoData, ImVec2(x, y), ui.color("text/secondary"),
                     formatFrequency(link.frequencyHz) + " · " + mode);
     }
@@ -346,9 +344,7 @@ void SatelliteView::drawPassList(UiKit& ui, ImVec2 pos, ImVec2 size,
             ImGui::TableSetColumnIndex(column);
             ImGui::PushFont(ui.face(TypeRole::Caption).font, ui.face(TypeRole::Caption).sizePx);
             ImGui::PushStyleColor(ImGuiCol_Text, ui.colorVec("text/secondary"));
-            std::string upper = ImGui::TableGetColumnName(column);
-            std::transform(upper.begin(), upper.end(), upper.begin(),
-                           [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+            const std::string upper = upperCase(ImGui::TableGetColumnName(column));
             UiKit::centreInRow(rowHeight);
             ImGui::TextUnformatted(upper.c_str());
             ImGui::PopStyleColor();

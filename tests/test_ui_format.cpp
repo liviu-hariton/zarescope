@@ -198,3 +198,10 @@ TEST_CASE("waterfall: the suggested range sits around the noise and the peak") {
     // Never above 0 dBFS.
     CHECK(suggestRange(std::vector<float>(10, -1.0F)).ceilingDb <= 0.0F);
 }
+
+TEST_CASE("format: captions upper-case Romanian letters too") {
+    CHECK(upperCase("Distanță") == "DISTANȚĂ");
+    CHECK(upperCase("Ultima dată în emisie, ș") == "ULTIMA DATĂ ÎN EMISIE, Ș");
+    CHECK(upperCase("Frecvență · 137.9 MHz") == "FRECVENȚĂ · 137.9 MHZ");
+    CHECK(upperCase("") == "");
+}

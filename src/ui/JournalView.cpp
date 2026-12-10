@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 #include "ui/JournalView.h"
+#include "ui/Format.h"
 
 #include "ui/Clock.h"
 
@@ -150,9 +151,7 @@ JournalViewActions JournalView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
         ImGui::TableSetColumnIndex(column);
         ImGui::PushFont(ui.face(TypeRole::Caption).font, ui.face(TypeRole::Caption).sizePx);
         ImGui::PushStyleColor(ImGuiCol_Text, ui.colorVec("text/secondary"));
-        std::string upper = ImGui::TableGetColumnName(column);
-        std::transform(upper.begin(), upper.end(), upper.begin(),
-                       [](unsigned char c) { return static_cast<char>(std::toupper(c)); });
+        const std::string upper = upperCase(ImGui::TableGetColumnName(column));
         UiKit::centreInRow(rowHeight);
         ImGui::TextUnformatted(upper.c_str());
         ImGui::PopStyleColor();
