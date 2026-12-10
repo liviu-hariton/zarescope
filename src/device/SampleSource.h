@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // SampleSource: anything that produces raw cu8 IQ, on its own thread, into a
-// block queue. Two exist:
+// block queue. Three exist:
 //
-//   RtlSdrSource  a stick, through librtlsdr
-//   FileSource    a .cu8 recording with its JSON sidecar
+//   RtlSdrSource     a stick, through librtlsdr
+//   FileSource       a .cu8 recording with its JSON sidecar
+//   SimulatedSource  synthetic transmitters, for tests and demos (tunable)
 //
 // Everything downstream (DSP, recorder, UI) sees the same SampleBlocks and
 // can't tell them apart, which is what lets M1–M5 be built and tested on
@@ -71,6 +72,15 @@ public:
 
     // A snapshot of what the source is producing now. Thread-safe.
     [[nodiscard]] virtual SourceInfo info() const = 0;
+
+    // Retunes, for the sources that can (a stick, a simulation; a recording
+    // can't). Called on the control thread. Blocks stamped with the new
+    // centre follow; the first few may still hold samples taken before.
+    [[nodiscard]] virtual bool tunable() const { return false; }
+    virtual bool tune(int64_t /*frequencyHz*/, std::string& error) {
+        error = "this source can't be tuned";
+        return false;
+    }
 
     // True once the source has stopped by itself: the file ended (when not
     // looping) or the stick was unplugged. lastError() says why, if it failed.

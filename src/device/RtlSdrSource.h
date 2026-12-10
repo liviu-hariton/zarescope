@@ -76,6 +76,10 @@ public:
     bool start(BlockQueue& queue, std::string& error) override;
     void stop() override;
     [[nodiscard]] SourceInfo info() const override;
+    [[nodiscard]] bool tunable() const override { return true; }
+    bool tune(int64_t frequencyHz, std::string& error) override {
+        return setCenterFrequency(frequencyHz, error);
+    }
 
     // Controls. Each returns false and fills `error` if librtlsdr refuses.
     bool setCenterFrequency(int64_t frequencyHz, std::string& error);

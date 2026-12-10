@@ -9,6 +9,11 @@
 //   control thread: opens and closes sources and runs every librtlsdr control
 //   call (tuning, gain…), which can take tens of milliseconds over USB.
 //
+// The band survey (the scanner) uses the same threads: the control thread
+// hops from centre to centre, and the DSP thread measures each hop once it
+// has settled and hands the averaged spectrum back (SurveyStep). While it
+// runs, the waterfall, listening, ADS-B and recording pause.
+//
 // The UI thread only posts commands (they return at once) and reads
 // results; it never waits on the device, the DSP or the disk. This is the
 // architecture in docs/ARCHITECTURE.md, as far as M1 needs it.
@@ -22,6 +27,7 @@
 #include "device/RtlSdrSource.h"
 #include "device/SampleSource.h"
 #include "dsp/AudioDemodulator.h"
+#include "dsp/BandSurvey.h"
 #include "dsp/SpscSlots.h"
 #include "dsp/TripleBuffer.h"
 
@@ -67,6 +73,16 @@ struct ReceiverStatus {
     bool biasTee = false;
     // File sources only:
     std::filesystem::path file;
+    // The source can be retuned (a stick or a simulation, not a file).
+    bool tunable = false;
+    // The band survey, while it runs.
+    bool surveying = false;
+    int64_t surveyStartHz = 0;
+    int64_t surveyStopHz = 0;
+    size_t surveyHop = 0;           // hops done in this sweep
+    size_t surveyHops = 0;          // hops in a sweep
+    uint64_t surveySweeps = 0;      // sweeps completed
+    uint64_t surveyMissedHops = 0;  // hops that timed out unmeasured
     // Health:
     uint64_t droppedBlocks = 0;  // the DSP thread fell behind the source
     uint64_t droppedRows = 0;    // the UI fell behind the DSP thread
@@ -88,6 +104,15 @@ struct ReceiverStatus {
     uint64_t adsbRejected = 0;
 };
 
+// One hop of a band survey: the averaged spectrum at one centre.
+struct SurveyStep {
+    std::vector<float> dbfs;  // FFT-shifted; capacity kMaxSurveyFftSize
+    int64_t centerFrequencyHz = 0;
+    uint32_t sampleRateSps = 0;
+    std::chrono::system_clock::time_point timeUtc;
+};
+inline constexpr size_t kMaxSurveyFftSize = 1024;
+
 // One decoded Mode S message and when it arrived.
 struct AdsbMessage {
     adsb::RawMessage message;
@@ -108,6 +133,8 @@ public:
     void openDevice(uint32_t index, RtlSdrSettings settings);
     // `options` is for tests; the app plays files in real time, looping.
     void openFile(std::filesystem::path path, FileSourceOptions options = {});
+    // Any other source: a simulation (the scanner's demo), or one in a test.
+    void openSource(std::unique_ptr<SampleSource> source);
     void close();
     void setCenterFrequency(int64_t frequencyHz);   // devices only
     void setSampleRate(uint32_t sampleRateSps);     // devices only
@@ -121,6 +148,12 @@ public:
     // volume. Cheap to call every frame; the DSP thread picks up changes
     // between blocks. Opens the sound output the first time a mode is set.
     void setDemod(const dsp::DemodSettings& settings);
+
+    // The band survey: sweeps `config`'s range over and over until stopped
+    // (or until the user tunes, or the source closes). Needs a tunable
+    // source and no recording. stopSurvey() tunes back to where it was.
+    void startSurvey(const dsp::SurveyConfig& config);
+    void stopSurvey();
 
     // Starts recording what is being received into `folder`. False when
     // nothing is running or a recording is still finishing. `expectedBytes`
@@ -141,6 +174,9 @@ public:
     // oldest first. Returns how many there were.
     size_t drainRows(const std::function<void(const SpectrumRow&)>& visit);
 
+    // Calls `visit` for every survey hop measured since the last call.
+    size_t drainSurvey(const std::function<void(const SurveyStep&)>& visit);
+
     // Calls `visit` for every ADS-B message decoded since the last call.
     size_t drainAdsb(const std::function<void(const AdsbMessage&)>& visit);
 
@@ -157,6 +193,13 @@ private:
     void setError(std::string error);
     template <typename Control>
     void deviceControl(Control&& control);
+    // The survey, on the control thread: move to the next hop when the DSP
+    // thread has measured this one (or it timed out); end it, tuning back
+    // when `restore`.
+    void driveSurvey();
+    void nextSurveyHop();
+    void endSurvey(bool restore);
+    void publishSurveyStatus();
 
     // Command queue, control thread.
     std::mutex m_commandMutex;
@@ -176,6 +219,29 @@ private:
     BlockQueue m_blocks;
     std::thread m_dsp;
     std::atomic<bool> m_dspRunning{false};
+
+    // The survey. m_survey is the control thread's; the atomics are how it
+    // talks to the DSP thread: the FFT size (0 = no survey), and the hop
+    // to measure (its centre, then its serial, published with release).
+    // The DSP thread answers with the serial it measured.
+    struct SurveyRun {
+        dsp::SurveyConfig config;
+        std::vector<int64_t> centres;
+        size_t next = 0;
+        bool shifted = false;
+        uint64_t sweeps = 0;
+        uint64_t missed = 0;
+        uint64_t serial = 0;
+        int64_t restoreHz = 0;
+        uint32_t restoreRateSps = 0;
+        std::chrono::steady_clock::time_point hopStarted;
+    };
+    std::optional<SurveyRun> m_survey;
+    std::atomic<size_t> m_surveyFftSize{0};
+    std::atomic<int64_t> m_surveyTargetHz{0};
+    std::atomic<uint64_t> m_surveySerial{0};
+    std::atomic<uint64_t> m_surveyDoneSerial{0};
+    dsp::SpscSlots<SurveyStep> m_surveySteps;
 
     // Coalesced tuning (see setCenterFrequency).
     std::atomic<int64_t> m_pendingFrequencyHz{0};

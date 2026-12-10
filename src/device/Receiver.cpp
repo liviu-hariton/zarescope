@@ -20,12 +20,31 @@ constexpr int64_t kAdsbToleranceHz = 250'000;
 constexpr auto kControlTick = std::chrono::milliseconds(100);
 constexpr auto kDspIdle = std::chrono::milliseconds(1);
 
+// The survey. The control thread checks on the hop this often, and moves on
+// after kHopTimeout even if the hop wasn't measured (blocks were dropped, the
+// stick hiccupped).
+constexpr auto kSurveyTick = std::chrono::milliseconds(2);
+constexpr auto kHopTimeout = std::chrono::milliseconds(600);
+// Blocks thrown away after each retune: the USB transfers in flight still
+// hold samples from before it, and the tuner's PLL needs a moment to lock.
+// librtlsdr has 15 transfers of one block each; those already filled when
+// the stamp changed are at most two blocks behind the tune. (rtl_power,
+// which reads synchronously, resets the buffer and drops one read instead.)
+constexpr int kSurveySettleBlocks = 3;
+// Samples averaged per hop, whatever the FFT size: 65 536 is 27 ms at
+// 2.4 MS/s, 64 frames of 1024 points. The noise in each bin then varies by
+// about ±0.5 dB, so 8–10 dB above the floor is clearly a signal.
+constexpr size_t kSurveySamplesPerHop = 65'536;
+constexpr size_t kSurveySlots = 64;
+
 void reserveRow(SpectrumRow& row) { row.dbfs.reserve(kMaxFftSize); }
+void reserveStep(SurveyStep& step) { step.dbfs.reserve(kMaxSurveyFftSize); }
 
 }  // namespace
 
 Receiver::Receiver()
     : m_blocks(makeBlockQueue()),
+      m_surveySteps(kSurveySlots, reserveStep),
       m_rows(kRowSlots, reserveRow),
       m_trace(reserveRow),
       m_adsb(kAdsbSlots) {
@@ -100,6 +119,20 @@ void Receiver::openFile(std::filesystem::path path, FileSourceOptions options) {
     });
 }
 
+void Receiver::openSource(std::unique_ptr<SampleSource> source) {
+    {
+        const std::scoped_lock lock(m_statusMutex);
+        m_status.state = ReceiverState::Opening;
+        m_status.error.clear();
+    }
+    // std::function needs a copyable callable: carry the source in a shared_ptr.
+    auto holder = std::make_shared<std::unique_ptr<SampleSource>>(std::move(source));
+    post([this, holder] {
+        stopStreaming();
+        startStreaming(std::move(*holder));
+    });
+}
+
 void Receiver::close() {
     post([this] {
         stopStreaming();
@@ -138,14 +171,29 @@ void Receiver::setCenterFrequency(int64_t frequencyHz) {
     if (m_tunePending.exchange(true)) {
         return;
     }
-    deviceControl([this](RtlSdrSource& device, std::string& error) {
+    // Any tunable source: a stick, or a simulation. Tuning ends a survey.
+    post([this] {
         m_tunePending.store(false);
-        return device.setCenterFrequency(m_pendingFrequencyHz.load(), error);
+        endSurvey(false);
+        if (!m_source || !m_source->tunable()) {
+            return;  // files can't be tuned; the UI disables these controls
+        }
+        std::string error;
+        const bool ok = m_source->tune(m_pendingFrequencyHz.load(), error);
+        const std::scoped_lock lock(m_statusMutex);
+        if (!ok) {
+            m_status.error = error;
+        }
+        m_status.source = m_source->info();
+        if (m_device != nullptr) {
+            m_status.deviceSettings = m_device->settings();
+        }
     });
 }
 
 void Receiver::setSampleRate(uint32_t sampleRateSps) {
-    deviceControl([sampleRateSps](RtlSdrSource& device, std::string& error) {
+    deviceControl([this, sampleRateSps](RtlSdrSource& device, std::string& error) {
+        endSurvey(false);
         return device.setSampleRate(sampleRateSps, error);
     });
 }
@@ -208,6 +256,49 @@ void Receiver::setDemod(const dsp::DemodSettings& settings) {
             m_audioRate.store(rate, std::memory_order_release);
         });
     }
+}
+
+void Receiver::startSurvey(const dsp::SurveyConfig& config) {
+    post([this, config] {
+        auto fail = [this](std::string error) {
+            const std::scoped_lock lock(m_statusMutex);
+            m_status.error = std::move(error);
+        };
+        if (!m_source || !m_source->tunable()) {
+            fail("Scanning needs a receiver: a recording can't be retuned.");
+            return;
+        }
+        if (m_recorder.status().state != RecorderState::Idle) {
+            fail("Stop the recording before scanning.");
+            return;
+        }
+        if (config.fftSize == 0 || config.fftSize > kMaxSurveyFftSize ||
+            config.stopHz <= config.startHz) {
+            fail("Invalid scan range.");
+            return;
+        }
+        const SourceInfo info = m_source->info();
+        SurveyRun run;
+        run.config = config;
+        // A survey started over a running one keeps the place to go back to.
+        run.restoreHz = m_survey ? m_survey->restoreHz : info.centerFrequencyHz;
+        run.restoreRateSps = m_survey ? m_survey->restoreRateSps : info.sampleRateSps;
+        if (info.sampleRateSps != config.sampleRateSps) {
+            std::string error;
+            if (m_device == nullptr || !m_device->setSampleRate(config.sampleRateSps, error)) {
+                fail(error.empty() ? "The receiver can't scan at this sample rate." : error);
+                return;
+            }
+        }
+        run.centres = dsp::sweepCentres(config, false);
+        m_survey = std::move(run);
+        m_surveyFftSize.store(config.fftSize, std::memory_order_release);
+        nextSurveyHop();
+    });
+}
+
+void Receiver::stopSurvey() {
+    post([this] { endSurvey(true); });
 }
 
 bool Receiver::startRecording(const std::filesystem::path& folder, const std::string& software,
@@ -282,6 +373,16 @@ size_t Receiver::drainAdsb(const std::function<void(const AdsbMessage&)>& visit)
     return count;
 }
 
+size_t Receiver::drainSurvey(const std::function<void(const SurveyStep&)>& visit) {
+    size_t count = 0;
+    while (SurveyStep* step = m_surveySteps.beginRead()) {
+        visit(*step);
+        m_surveySteps.commitRead();
+        ++count;
+    }
+    return count;
+}
+
 size_t Receiver::drainRows(const std::function<void(const SpectrumRow&)>& visit) {
     size_t count = 0;
     while (SpectrumRow* row = m_rows.beginRead()) {
@@ -297,7 +398,7 @@ size_t Receiver::drainRows(const std::function<void(const SpectrumRow&)>& visit)
 void Receiver::controlLoop() {
     std::unique_lock lock(m_commandMutex);
     while (!m_quit) {
-        m_commandSignal.wait_for(lock, kControlTick,
+        m_commandSignal.wait_for(lock, m_survey ? kSurveyTick : kControlTick,
                                  [this] { return m_quit || !m_commands.empty(); });
         while (!m_commands.empty()) {
             auto command = std::move(m_commands.front());
@@ -321,8 +422,13 @@ void Receiver::controlLoop() {
                 setError(error);
             }
         } else if (m_source) {
-            const std::scoped_lock statusLock(m_statusMutex);
-            m_status.droppedBlocks = m_source->droppedBlocks();
+            {
+                const std::scoped_lock statusLock(m_statusMutex);
+                m_status.droppedBlocks = m_source->droppedBlocks();
+            }
+            if (m_survey) {
+                driveSurvey();
+            }
         }
         lock.lock();
     }
@@ -342,6 +448,7 @@ void Receiver::startStreaming(std::unique_ptr<SampleSource> source) {
     ReceiverStatus status;
     status.state = ReceiverState::Running;
     status.source = m_source->info();
+    status.tunable = m_source->tunable();
     status.fftSize = m_fftSize.load();
     if (m_device != nullptr) {
         status.isDevice = true;
@@ -365,6 +472,8 @@ void Receiver::startStreaming(std::unique_ptr<SampleSource> source) {
 
 void Receiver::stopStreaming() {
     m_recorder.requestStop();
+    m_survey.reset();
+    m_surveyFftSize.store(0);
     m_dspRunning.store(false);
     if (m_dsp.joinable()) {
         m_dsp.join();
@@ -384,6 +493,82 @@ void Receiver::setError(std::string error) {
     const std::scoped_lock lock(m_statusMutex);
     m_status.state = ReceiverState::Failed;
     m_status.error = std::move(error);
+}
+
+// --- Survey (control thread) ------------------------------------------------
+
+void Receiver::driveSurvey() {
+    SurveyRun& run = *m_survey;
+    const bool measured = m_surveyDoneSerial.load(std::memory_order_acquire) == run.serial;
+    if (!measured && std::chrono::steady_clock::now() - run.hopStarted < kHopTimeout) {
+        return;
+    }
+    if (!measured) {
+        ++run.missed;
+    }
+    nextSurveyHop();
+}
+
+void Receiver::nextSurveyHop() {
+    SurveyRun& run = *m_survey;
+    if (run.next >= run.centres.size()) {
+        // A sweep is done: the next one is shifted by half a step, so the
+        // bins lost around this sweep's centres (the DC spike) get measured.
+        ++run.sweeps;
+        run.shifted = !run.shifted;
+        run.centres = dsp::sweepCentres(run.config, run.shifted);
+        run.next = 0;
+    }
+    const int64_t centre = run.centres[run.next++];
+    std::string error;
+    if (!m_source->tune(centre, error)) {
+        endSurvey(false);
+        const std::scoped_lock lock(m_statusMutex);
+        m_status.error = error;
+        return;
+    }
+    ++run.serial;
+    m_surveyTargetHz.store(centre, std::memory_order_relaxed);
+    m_surveySerial.store(run.serial, std::memory_order_release);
+    run.hopStarted = std::chrono::steady_clock::now();
+    publishSurveyStatus();
+}
+
+void Receiver::endSurvey(bool restore) {
+    if (!m_survey) {
+        return;
+    }
+    const SurveyRun run = std::move(*m_survey);
+    m_survey.reset();
+    m_surveyFftSize.store(0, std::memory_order_release);
+    if (restore && m_source) {
+        std::string error;
+        if (m_device != nullptr && run.restoreRateSps != 0 &&
+            m_device->settings().sampleRateSps != run.restoreRateSps) {
+            m_device->setSampleRate(run.restoreRateSps, error);
+        }
+        m_source->tune(run.restoreHz, error);
+    }
+    publishSurveyStatus();
+}
+
+void Receiver::publishSurveyStatus() {
+    const std::scoped_lock lock(m_statusMutex);
+    m_status.surveying = m_survey.has_value();
+    if (m_survey) {
+        m_status.surveyStartHz = m_survey->config.startHz;
+        m_status.surveyStopHz = m_survey->config.stopHz;
+        m_status.surveyHop = m_survey->next;
+        m_status.surveyHops = m_survey->centres.size();
+        m_status.surveySweeps = m_survey->sweeps;
+        m_status.surveyMissedHops = m_survey->missed;
+    }
+    if (m_source) {
+        m_status.source = m_source->info();
+    }
+    if (m_device != nullptr) {
+        m_status.deviceSettings = m_device->settings();
+    }
 }
 
 // --- DSP thread ---------------------------------------------------------------
@@ -462,12 +647,38 @@ void Receiver::dspLoop() {
     std::vector<adsb::RawMessage> adsbFound;
     adsbFound.reserve(256);
 
+    // The survey: its own analyser (made when a survey starts), which
+    // averages one hop's worth of samples into one row.
+    struct SurveySink final : dsp::SpectrumRowSink {
+        std::vector<float> row;
+        bool ready = false;
+        void onSpectrumRow(std::span<const float> dbfs) override {
+            row.assign(dbfs.begin(), dbfs.end());  // within the reserved capacity
+            ready = true;
+        }
+    } surveySink;
+    surveySink.row.reserve(kMaxSurveyFftSize);
+    std::unique_ptr<dsp::SpectrumAnalyzer> surveyAnalyzer;
+    size_t surveyFft = 0;
+    int settle = 0;
+
     while (m_dspRunning.load(std::memory_order_acquire)) {
         if (m_fftSize.load(std::memory_order_relaxed) != fftSize) {
             fftSize = m_fftSize.load();
             analyzer =
                 std::make_unique<dsp::SpectrumAnalyzer>(dsp::SpectrumConfig{.fftSize = fftSize});
             analyzer->setSampleRate(rate == 0 ? 2'400'000 : rate);
+            trace.clear();
+        }
+        if (m_surveyFftSize.load(std::memory_order_acquire) != surveyFft) {
+            surveyFft = m_surveyFftSize.load();
+            surveyAnalyzer.reset();
+            if (surveyFft > 0) {
+                surveyAnalyzer = std::make_unique<dsp::SpectrumAnalyzer>(dsp::SpectrumConfig{
+                    .fftSize = surveyFft, .framesPerRow = kSurveySamplesPerHop / surveyFft});
+            }
+            settle = kSurveySettleBlocks;
+            surveySink.ready = false;
             trace.clear();
         }
         SampleBlock* block = m_blocks.beginRead();
@@ -486,8 +697,40 @@ void Receiver::dspLoop() {
             rate = block->sampleRateSps;
             analyzer->setSampleRate(rate);
             trace.clear();
+            settle = kSurveySettleBlocks;
+            if (surveyAnalyzer) {
+                surveyAnalyzer->setSampleRate(rate);  // also forgets the partial row
+                surveySink.ready = false;
+            }
         }
         blockTime = block->firstSampleUtc;
+        if (surveyAnalyzer) {
+            // Surveying: measure this hop once it has settled, then wait for
+            // the next. Nothing else runs (the spectrum would be a blur of
+            // hops, and the audio a stutter).
+            clipMeter.process(block->bytes);
+            m_overloaded.store(clipMeter.overloaded(), std::memory_order_relaxed);
+            const uint64_t serial = m_surveySerial.load(std::memory_order_acquire);
+            if (settle > 0) {
+                --settle;
+            } else if (serial != m_surveyDoneSerial.load(std::memory_order_relaxed) &&
+                       center == m_surveyTargetHz.load(std::memory_order_relaxed)) {
+                surveyAnalyzer->process(block->bytes, surveySink);
+                if (surveySink.ready) {
+                    surveySink.ready = false;
+                    if (SurveyStep* step = m_surveySteps.beginWrite()) {
+                        step->dbfs.assign(surveySink.row.begin(), surveySink.row.end());
+                        step->centerFrequencyHz = center;
+                        step->sampleRateSps = rate;
+                        step->timeUtc = blockTime;
+                        m_surveySteps.commitWrite();
+                    }
+                    m_surveyDoneSerial.store(serial, std::memory_order_release);
+                }
+            }
+            m_blocks.commitRead();
+            continue;
+        }
         m_recorder.offer(*block);
         analyzer->process(block->bytes, sink);
         clipMeter.process(block->bytes);

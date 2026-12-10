@@ -5,6 +5,8 @@
 // synthetic IQ: SignalGenerator makes what the stick would see at each hop.
 
 #include "device/BandPlan.h"
+#include "device/Receiver.h"
+#include "device/SimulatedSource.h"
 #include "dsp/BandSurvey.h"
 #include "dsp/SignalGenerator.h"
 #include "dsp/SpectrumAnalyzer.h"
@@ -13,6 +15,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <thread>
 #include <vector>
 
 using namespace zarescope;
@@ -247,4 +250,83 @@ TEST_CASE("bandplan: malformed files are refused") {
     CHECK(device::parseBandPlan(
         R"({"zarescopeBandPlan": 1, "bands": [{"id": "x", "startHz": 1, "stopHz": 2, "kind": "data"}]})",
         error));
+}
+
+namespace {
+
+template <typename Predicate>
+bool waitUntil(Predicate done, std::chrono::milliseconds timeout) {
+    const auto until = std::chrono::steady_clock::now() + timeout;
+    while (!done()) {
+        if (std::chrono::steady_clock::now() > until) {
+            return false;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    }
+    return true;
+}
+
+}  // namespace
+
+TEST_CASE("receiver survey: hops a simulated stick and finds its transmitters") {
+    using device::SimulatedSource;
+    using device::SimulatedTransmitter;
+    const std::vector<SimulatedTransmitter> onAir{
+        {.frequencyHz = 446'006'250, .amplitude = 0.05F, .deviationHz = 2'000.0},
+        {.frequencyHz = 441'500'000, .amplitude = 0.03F}};
+    device::Receiver receiver;
+    receiver.openSource(std::make_unique<SimulatedSource>(
+        onAir, device::SimulatedSourceOptions{.centerFrequencyHz = 100'000'000}));
+    REQUIRE(waitUntil([&] { return receiver.status().state == device::ReceiverState::Running; },
+                      std::chrono::seconds(2)));
+    CHECK(receiver.status().tunable);
+
+    SurveyConfig config;
+    config.startHz = 440'000'000;
+    config.stopHz = 448'000'000;
+    BandSurvey survey(config);
+    receiver.startSurvey(config);
+    const auto sweepsDone = [&] {
+        receiver.drainSurvey([&](const device::SurveyStep& step) {
+            survey.addStep(step.centerFrequencyHz, step.sampleRateSps, step.dbfs, step.timeUtc);
+        });
+        return receiver.status().surveySweeps >= 2;
+    };
+    REQUIRE(waitUntil(sweepsDone, std::chrono::seconds(10)));
+    const device::ReceiverStatus status = receiver.status();
+    CHECK(status.surveying);
+    CHECK(status.surveyStartHz == config.startHz);
+    CHECK(status.surveyHops == sweepCentres(config, status.surveySweeps % 2 == 1).size());
+    CHECK(status.surveyMissedHops == 0);
+    CHECK(survey.coverage() == doctest::Approx(1.0));
+
+    const auto found =
+        survey.signals(10.0F, 10'000.0, BandSurvey::Clock::now(), std::chrono::seconds(30));
+    REQUIRE(found.size() == 2);
+    CHECK(std::llabs(found[0].centreHz - 446'006'250) < 6'000);  // FM: a few bins wide
+    CHECK(std::llabs(found[1].centreHz - 441'500'000) <= static_cast<int64_t>(survey.binHz()));
+
+    // Stopping tunes back to where the receiver was.
+    receiver.stopSurvey();
+    receiver.waitForCommands();
+    CHECK_FALSE(receiver.status().surveying);
+    CHECK(receiver.status().source.centerFrequencyHz == 100'000'000);
+}
+
+TEST_CASE("receiver survey: refused on a recording; tuning ends it") {
+    device::Receiver receiver;
+    receiver.startSurvey(SurveyConfig{});
+    receiver.waitForCommands();
+    CHECK_FALSE(receiver.status().surveying);  // nothing open
+
+    receiver.openSource(
+        std::make_unique<device::SimulatedSource>(std::vector<device::SimulatedTransmitter>{}));
+    receiver.waitForCommands();
+    receiver.startSurvey(SurveyConfig{});
+    receiver.waitForCommands();
+    CHECK(receiver.status().surveying);
+    receiver.setCenterFrequency(145'500'000);
+    receiver.waitForCommands();
+    CHECK_FALSE(receiver.status().surveying);
+    CHECK(receiver.status().source.centerFrequencyHz == 145'500'000);
 }
