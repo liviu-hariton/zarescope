@@ -84,11 +84,15 @@ public:
                     bool active = false);
     [[nodiscard]] float iconButtonWidth() const { return size("control"); }
 
-    [[nodiscard]] float chipWidth(std::string_view label, bool withDot) const;
+    [[nodiscard]] float chipWidth(std::string_view label, bool withDot,
+                                  Icon icon = Icon::None) const;
     // A pill chip of the compact control height. Returns true when clicked
-    // (only when `clickable`). Status chips show a dot in the status colour.
+    // (only when `clickable`). Status chips show a dot in the status colour,
+    // or a leading 16-px icon (a warning chip always carries Icon::Alert).
+    // A status chip keeps its soft background on hover (DESIGN.md: warning
+    // always sits on warning/soft); clickable chips show the hand cursor.
     bool chip(const char* id, ImVec2 pos, std::string_view label, Status status, bool clickable,
-              bool withDot);
+              bool withDot, Icon icon = Icon::None);
 
     [[nodiscard]] float segmentedWidth(const std::string_view* labels, int count) const;
     bool segmented(const char* id, ImVec2 pos, const std::string_view* labels, int count,

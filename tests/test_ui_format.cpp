@@ -74,6 +74,10 @@ TEST_CASE("format: durations, sizes, rates and gains") {
     CHECK(formatGain(297) == "29.7 dB");
     CHECK(formatGain(0) == "0.0 dB");
     CHECK(formatGain(-10) == "-1.0 dB");
+    CHECK(formatPercentOfSamples(0.0) == "0 %");
+    CHECK(formatPercentOfSamples(0.00005) == "<0.01 %");
+    CHECK(formatPercentOfSamples(0.0015) == "0.15 %");
+    CHECK(formatPercentOfSamples(0.738) == "73.8 %");
 }
 
 TEST_CASE("format: axis ticks are round and signed values use a true minus") {

@@ -36,6 +36,16 @@ constexpr std::array<Entry, kStringCount> kStrings{{
     {StringId::GainLabel, "Gain", "Câștig"},
     {StringId::GainAuto, "Auto", "Automat"},
     {StringId::GainAutomaticTuner, "Automatic (the tuner decides)", "Automat (decide tunerul)"},
+    {StringId::GainOverload, "Overload", "Saturat"},
+    {StringId::GainClipped, "Clipped samples", "Eșantioane saturate"},
+    {StringId::GainOverloadHint,
+     "Too much gain for the strongest signal here. Lower it until the warning goes away.",
+     "Câștig prea mare pentru cel mai puternic semnal de aici. Scade-l până dispare avertismentul."},
+    {StringId::GainOverloadHintAuto,
+     "The automatic gain is too high for the strongest signal here. Turn it off, then lower the gain "
+     "until the warning goes away.",
+     "Câștigul automat e prea mare pentru cel mai puternic semnal de aici. Dezactivează-l, apoi scade "
+     "câștigul până dispare avertismentul."},
     {StringId::Record, "Record", "Înregistrează"},
     {StringId::StopRecording, "Stop recording", "Oprește înregistrarea"},
     {StringId::SettingsLabel, "Settings", "Setări"},
@@ -249,6 +259,11 @@ constexpr std::array<Entry, kStringCount> kStrings{{
      "Tot ce s-a recepționat: pasaje, imagini, avioane și înregistrările tale."},
     {StringId::TipGain, "Tuner gain. Higher hears weaker signals but overloads near strong ones; Auto lets the tuner decide.",
      "Câștigul tunerului. Mai mare aude semnale slabe, dar se saturează lângă cele puternice; Auto lasă tunerul să decidă."},
+    {StringId::TipGainOverload,
+     "{} of the samples hit the converter's limit: the signal is too strong for this gain, and false "
+     "signals appear across the spectrum. Click to lower the gain.",
+     "{} din eșantioane ating limita convertorului: semnalul e prea puternic pentru acest câștig și "
+     "apar semnale false în tot spectrul. Clic pentru a scădea câștigul."},
     {StringId::TipMode, "How the signal becomes sound: WFM for broadcast radio, NFM for walkie-talkies and amateurs, AM for aircraft.",
      "Cum devine semnalul sunet: WFM pentru radio, NFM pentru stații portabile și radioamatori, AM pentru avioane."},
     {StringId::TipRecord, "Save the raw signal (IQ) to a file you can play back later, here or in other SDR software.",

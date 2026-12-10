@@ -184,6 +184,7 @@ private:
     void drawUpdateSettings();
     void drawDevicePopup();
     void drawGainPopup();
+    void drawClippingReadout(float width);
     void drawFftPopup();
     void drawAudioPopup();
     void drawPresetsPopup();

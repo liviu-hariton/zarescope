@@ -70,6 +70,11 @@ struct ReceiverStatus {
     // Health:
     uint64_t droppedBlocks = 0;  // the DSP thread fell behind the source
     uint64_t droppedRows = 0;    // the UI fell behind the DSP thread
+    // The converter's clipping (dsp::ClipMeter): the share of samples at its
+    // limits over the last quarter second, and whether that means the gain
+    // is too high (with hysteresis, so it doesn't flicker).
+    float clippedFraction = 0.0F;
+    bool overloaded = false;
     size_t fftSize = kDefaultFftSize;
     // Listening (M2):
     float channelPowerDb = -200.0F;  // power in the demodulated channel
@@ -196,6 +201,10 @@ private:
     std::unique_ptr<audio::AudioOutput> m_audio;
     std::atomic<uint32_t> m_audioRate{0};
     std::atomic<float> m_channelPowerDb{-200.0F};
+
+    // Converter clipping (dsp::ClipMeter): DSP thread → UI.
+    std::atomic<float> m_clippedFraction{0.0F};
+    std::atomic<bool> m_overloaded{false};
 
     // ADS-B: DSP thread → UI.
     dsp::SpscSlots<AdsbMessage> m_adsb;

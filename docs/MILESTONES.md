@@ -33,7 +33,7 @@ This file records each milestone: what it delivers, its acceptance criteria, and
 - The language follows a setting that arrives in M6; English is shown until then.
 - clang-tidy hasn't been run yet; it needs `brew install llvm`.
 
-## M1 — Device, spectrum and waterfall 🟡 (built and tested on recordings; live checks wait for the stick)
+## M1 — Device, spectrum and waterfall ✅ (live checks done 2026-12-10)
 
 - [x] Device: list sticks, open/close, frequency, sample rate (default 2.4 MS/s), gain (manual on the tuner's steps, or automatic), ppm. Bias-tee off by default, forced off on every open and close, and turned on only after an inline warning.
 - [x] Stick identity: the EEPROM's model claim against the tuner chip. A "Blog V4" that isn't an R828D is flagged as a likely counterfeit.
@@ -47,6 +47,7 @@ This file records each milestone: what it delivers, its acceptance criteria, and
 - [x] `IqRecorder`: raw `cu8` plus a JSON sidecar (frequency, sample rate, UTC start, gain, ppm, device, sample count), written on its own thread.
 - [x] `FileSource`: plays a recording through exactly the same chain; the app opens one with the system dialog or `--open`.
 - [x] `zarescope-synth` writes a synthetic FM-band recording for working without a stick.
+- [x] Overload warning (added 2026-12-10): the DSP thread counts samples at the converter's limits (`dsp::ClipMeter`). When the gain is too high, a warning chip appears next to the gain control, and the gain popover shows the clipped share live.
 
 **Acceptance.**
 
@@ -54,16 +55,17 @@ This file records each milestone: what it delivers, its acceptance criteria, and
 |---|---|
 | A synthetic tone at a known offset peaks in the right FFT bin | ✅ `test_dsp.cpp` (four offsets, level within 0.05 dB) |
 | A recorded file replays identically | ✅ `test_iq_files.cpp` (byte for byte, through the recorder and back) |
-| With the stick connected, the FM band appears correctly | ⏳ waits for the RTL-SDR Blog V4. Then run `build/tests/zarescope_hardware_tests` and look at 88–108 MHz. |
+| With the stick connected, the FM band appears correctly | ✅ 2026-12-10, RTL-SDR Blog V4, kit dipole indoors (see below) |
 
-**When the stick arrives.**
+**Live checks with the stick (2026-12-10).**
 
-1. Run `build/tests/zarescope_hardware_tests`. It checks:
-   - the identity verdict, i.e. whether the V4 is genuine;
-   - the streaming rate and dropped blocks;
-   - a live spectrum.
-2. Open the stick in the app at 100 MHz and check that the FM stations show up and line up with known frequencies.
-3. Check the ppm correction against a known carrier.
+- `build/tests/zarescope_hardware_tests`: 3/3 pass.
+  - Identity: USB strings "RTLSDRBlog" / "Blog V4", tuner R828D, 29 gain steps, verdict consistent (genuine as far as software can tell).
+  - Streaming: 2.39 MS/s measured for 2.4 MS/s requested, no dropped blocks. Bias-tee off after opening.
+- FM band: stations at 89.5, 93.6, 95.8, 99.4, 101.8, 105.4 and 107.4 MHz, among others. The app shows them live at 100 MHz.
+- Frequency offset: within about 1.5 ppm, measured as the mean of the FM discriminator on the strongest carriers (105.4 and 89.5 MHz). That is TCXO behaviour, so ppm 0 is right.
+- HF below 24 MHz (the V4's upconverter): medium wave and the 41 m band show signals.
+- Found: next to strong FM stations, automatic gain and any manual gain of 20 dB or more leave 60–78 % of samples clipped. This led to the overload warning (DECISIONS.md, 2026-12-10). At 12.5 dB nothing clips.
 
 **Left for later.**
 

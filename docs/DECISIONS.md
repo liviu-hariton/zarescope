@@ -435,3 +435,16 @@ Architecture choices and notable trade-offs, newest last. Each entry gives the d
   - Following the macOS measurement system: macOS has no "aviation" choice, and the app keeps its settings portable to Linux and Windows.
   - Aviation as the default: it matches the raw data but not what a newcomer reads.
 
+
+## 2026-12-10 — Warn when the converter clips, next to the gain
+
+- **Decision.** The DSP thread counts complex samples whose I or Q is at 0 or 255 (`dsp::ClipMeter`), in quarter-second windows.
+  - **On** as soon as one window has at least 0.1 % clipped. **Off** after four windows in a row (one second) below 0.01 %, so the warning doesn't flicker while the gain comes down.
+  - **Where.** A warning chip ("Overload", with the alert icon on warning/soft) right after the gain button. Its tooltip gives the clipped share, and a click opens the gain popover. The popover always shows "Clipped samples" with the live share, as a number to watch while moving the slider. When it's too high, that row becomes a warning box that says what to do. In automatic mode the box says to turn automatic gain off first.
+  - **Nothing automatic.** The app never changes the gain by itself, and automatic stays the default.
+- **Why.** The first live test of the V4 (kit dipole, indoors, near strong FM transmitters) showed automatic gain leaving 67–78 % of samples clipped. That spreads false signals across the spectrum and raises the floor, and a newcomer has no way to tell. At 12.5 dB nothing clipped and the stations stood 30–50 dB above the noise.
+- **Rejected.**
+  - A lower default gain instead of automatic: the right gain depends on the antenna and on what is nearby. A fixed default would be too low in the countryside and still too high in a city.
+  - Lowering the gain automatically: it would fight the user's setting and hide the cause.
+  - Hardware AGC in the RTL2832U (`rtlsdr_set_agc_mode`): it scales digitally after the ADC, so it can't prevent the clipping.
+  - A peak-level meter: the share of clipped samples is what predicts false signals, and it is a number a newcomer can act on ("bring it to 0 %").

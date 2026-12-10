@@ -105,6 +105,17 @@ std::string formatGain(int gainTenthsDb) {
     return std::format("{:.1f} dB", static_cast<double>(gainTenthsDb) / 10.0);
 }
 
+std::string formatPercentOfSamples(double fraction) {
+    const double percent = fraction * 100.0;
+    if (percent <= 0.0) {
+        return "0 %";
+    }
+    if (percent < 0.01) {
+        return "<0.01 %";
+    }
+    return percent < 1.0 ? std::format("{:.2f} %", percent) : std::format("{:.1f} %", percent);
+}
+
 double niceStep(double span, int targetTicks) {
     if (span <= 0.0 || targetTicks <= 0) {
         return 1.0;

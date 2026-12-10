@@ -47,6 +47,10 @@ std::string formatSampleRate(uint32_t sampleRateSps);
 // "29.7 dB" from tenths of a dB.
 std::string formatGain(int gainTenthsDb);
 
+// A share of samples (0…1) as a percentage, with enough decimals that a
+// small but harmful share doesn't round to zero: "0 %", "0.15 %", "12.4 %".
+std::string formatPercentOfSamples(double fraction);
+
 // A round axis step (1, 2 or 5 × 10ⁿ) giving about `targetTicks` ticks over
 // `span`.
 double niceStep(double span, int targetTicks);

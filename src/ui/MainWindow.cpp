@@ -784,13 +784,27 @@ void MainWindow::drawTopBar(ShellState& /*state*/) {
         const auto& gain = m_status.deviceSettings.gainTenthsDb;
         const std::string label = cstr(m_ui.tr(StringId::GainLabel)) + " " +
                                   (gain ? formatGain(*gain) : cstr(m_ui.tr(StringId::GainAuto)));
+        const ImVec2 gainAnchor(x, origin.y + height);
         if (m_ui.button("##gain", ImVec2(x, controlY), label, ButtonKind::Secondary,
                         Icon::ChevronDown, !locked)) {
             m_openGain = true;
-            m_gainAnchor = ImVec2(x, origin.y + height);
+            m_gainAnchor = gainAnchor;
         }
         UiKit::tooltip(m_ui.tr(StringId::TipGain));
         x += m_ui.buttonWidth(label, Icon::ChevronDown) + gap;
+        // The converter clips: a warning chip right after the gain, since
+        // the gain is the fix. A click opens the gain popover.
+        if (m_status.overloaded) {
+            const std::string_view overload = m_ui.tr(StringId::GainOverload);
+            if (m_ui.chip("##overload", ImVec2(x, chipY), overload, Status::Warning, !locked, false,
+                          Icon::Alert)) {
+                m_openGain = true;
+                m_gainAnchor = gainAnchor;  // the popover opens under the gain
+            }
+            UiKit::tooltip(m_ui.trf(StringId::TipGainOverload,
+                                    formatPercentOfSamples(m_status.clippedFraction)));
+            x += m_ui.chipWidth(overload, false, Icon::Alert) + gap;
+        }
     }
     if (running) {
         const std::array<std::string_view, 4> modes{m_ui.tr(StringId::ModeOff), "WFM", "NFM", "AM"};
@@ -1618,7 +1632,56 @@ void MainWindow::drawGainPopup() {
             receiver.setGain(gains[static_cast<size_t>(index)]);
         }
     }
+    drawClippingReadout(kPopoverWidth * 0.75F);
     ImGui::EndPopup();
+}
+
+// The converter's clipping under the gain controls: a live number to watch
+// while moving the slider. When it's too high, the row becomes a warning box
+// (DESIGN.md: warning always with its icon and soft background) that says
+// what to do.
+void MainWindow::drawClippingReadout(float width) {
+    ImGui::Spacing();
+    ImDrawList& drawList = *ImGui::GetWindowDrawList();
+    const bool overloaded = m_status.overloaded;
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float pad = overloaded ? m_ui.spacing("12") : 0.0F;
+    const float rowHeight = m_ui.size("controlCompact");
+    // With automatic gain on there is no slider yet: the hint says so.
+    const std::string_view hint =
+        m_ui.tr(m_status.deviceSettings.gainTenthsDb ? StringId::GainOverloadHint
+                                                     : StringId::GainOverloadHintAuto);
+    const float hintWidth = width - 2.0F * pad;
+    const float hintHeight =
+        overloaded ? m_ui.textSize(TypeRole::Body, hint, hintWidth).y + m_ui.spacing("8") : 0.0F;
+    const ImVec2 max(origin.x + width, origin.y + rowHeight + hintHeight + 2.0F * pad);
+
+    const ImU32 warning = m_ui.color(UiKit::statusToken(Status::Warning));
+    if (overloaded) {
+        drawList.AddRectFilled(origin, max, m_ui.color(UiKit::statusSoftToken(Status::Warning)),
+                               m_ui.radius("md"));
+        drawList.AddRect(origin, max, warning, m_ui.radius("md"), m_ui.border());
+    }
+    const float rowTop = origin.y + pad;
+    float x = origin.x + pad;
+    if (overloaded) {
+        m_ui.icon(drawList, Icon::Alert, ImVec2(x + kIconPx * 0.5F, rowTop + rowHeight * 0.5F),
+                  kIconPx, warning);
+        x += kIconPx + m_ui.spacing("8");
+    }
+    m_ui.drawTextCentered(drawList, TypeRole::Label, x, rowTop, rowHeight,
+                          overloaded ? warning : m_ui.color("text/secondary"),
+                          m_ui.tr(StringId::GainClipped));
+    const std::string value = formatPercentOfSamples(m_status.clippedFraction);
+    const float valueWidth = m_ui.textSize(TypeRole::MonoData, value).x;
+    m_ui.drawTextCentered(drawList, TypeRole::MonoData, max.x - pad - valueWidth, rowTop, rowHeight,
+                          overloaded ? warning : m_ui.color("text/primary"), value);
+    if (overloaded) {
+        m_ui.drawText(drawList, TypeRole::Body,
+                      ImVec2(origin.x + pad, rowTop + rowHeight + m_ui.spacing("8") * 0.5F),
+                      m_ui.color("text/primary"), hint, hintWidth);
+    }
+    ImGui::Dummy(ImVec2(width, max.y - origin.y));
 }
 
 void MainWindow::drawFftPopup() {

@@ -22,6 +22,7 @@
 
 add_library(zarescope_dsp STATIC
     dsp/AudioDemodulator.cpp
+    dsp/ClipMeter.cpp
     dsp/Filters.cpp
     dsp/IqConvert.cpp
     dsp/KissFftEngine.cpp

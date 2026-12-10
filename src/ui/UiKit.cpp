@@ -280,34 +280,42 @@ bool UiKit::iconButton(const char* id, ImVec2 pos, Icon icon, std::string_view t
 
 // --- Chips ----------------------------------------------------------------------
 
-float UiKit::chipWidth(std::string_view label, bool withDot) const {
+float UiKit::chipWidth(std::string_view label, bool withDot, Icon icon) const {
     float width = textSize(TypeRole::Label, label).x + 2.0F * spacing("12");
-    if (withDot) {
+    if (icon != Icon::None) {
+        width += kIconPx + spacing("8");  // DESIGN.md §5: 16-px icon, 8-px gap
+    } else if (withDot) {
         width += 8.0F + spacing("4");
     }
     return width;
 }
 
 bool UiKit::chip(const char* id, ImVec2 pos, std::string_view label, Status status, bool clickable,
-                 bool withDot) {
+                 bool withDot, Icon icon) {
     ImDrawList& drawList = *ImGui::GetWindowDrawList();
-    const ImVec2 size(chipWidth(label, withDot), this->size("controlCompact"));
+    const ImVec2 size(chipWidth(label, withDot, icon), this->size("controlCompact"));
     bool clicked = false;
     bool hovered = false;
     if (clickable) {
         ImGui::SetCursorScreenPos(pos);
         clicked = ImGui::InvisibleButton(id, size);
         hovered = ImGui::IsItemHovered();
+        if (hovered) {
+            ImGui::SetMouseCursor(ImGuiMouseCursor_Hand);
+        }
     }
     const ImVec2 max = pos + size;
+    const bool neutral = status == Status::Neutral;
     const std::string soft = statusSoftToken(status);
-    drawList.AddRectFilled(pos, max, color(hovered ? "bg/hover" : soft), radius("pill"));
-    drawList.AddRect(pos, max,
-                     color(status == Status::Neutral ? "border/subtle" : statusToken(status)),
+    drawList.AddRectFilled(pos, max, color(hovered && neutral ? "bg/hover" : soft), radius("pill"));
+    drawList.AddRect(pos, max, color(neutral ? "border/subtle" : statusToken(status)),
                      radius("pill"), border());
     float x = pos.x + spacing("12");
-    const ImU32 fg = color(status == Status::Neutral ? "text/secondary" : statusToken(status));
-    if (withDot) {
+    const ImU32 fg = color(neutral ? "text/secondary" : statusToken(status));
+    if (icon != Icon::None) {
+        this->icon(drawList, icon, ImVec2(x + kIconPx * 0.5F, pos.y + size.y * 0.5F), kIconPx, fg);
+        x += kIconPx + spacing("8");
+    } else if (withDot) {
         drawList.AddCircleFilled(ImVec2(x + 4.0F, pos.y + size.y * 0.5F), 4.0F, fg);
         x += 8.0F + spacing("4");
     }

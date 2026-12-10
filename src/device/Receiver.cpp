@@ -3,6 +3,7 @@
 #include "device/Receiver.h"
 
 #include "device/FileSource.h"
+#include "dsp/ClipMeter.h"
 #include "dsp/SpectrumAnalyzer.h"
 
 #include <algorithm>
@@ -244,6 +245,8 @@ ReceiverStatus Receiver::status() const {
     }
     status.droppedRows = m_droppedRows.load(std::memory_order_relaxed);
     status.channelPowerDb = m_channelPowerDb.load(std::memory_order_relaxed);
+    status.clippedFraction = m_clippedFraction.load(std::memory_order_relaxed);
+    status.overloaded = m_overloaded.load(std::memory_order_relaxed);
     status.squelchOpen = m_squelchOpen.load(std::memory_order_relaxed);
     status.audioRateHz = m_audioRate.load(std::memory_order_acquire);
     status.adsbActive = m_adsbActive.load(std::memory_order_relaxed);
@@ -449,6 +452,11 @@ void Receiver::dspLoop() {
         demod = m_demodSettings.readBuffer();
     }
 
+    // Converter clipping: the gain warning next to the gain control.
+    dsp::ClipMeter clipMeter;
+    m_clippedFraction.store(0.0F, std::memory_order_relaxed);
+    m_overloaded.store(false, std::memory_order_relaxed);
+
     // ADS-B.
     adsb::ModeSDemodulator adsbDemodulator;
     std::vector<adsb::RawMessage> adsbFound;
@@ -468,8 +476,13 @@ void Receiver::dspLoop() {
             continue;
         }
         if (block->centerFrequencyHz != center || block->sampleRateSps != rate) {
-            // Retuned: start the rows and the trace afresh.
+            // Retuned: start the rows and the trace afresh. The clip meter
+            // keeps its verdict across a retune (the strong station that
+            // overloads the stick is usually still in the span).
             center = block->centerFrequencyHz;
+            if (block->sampleRateSps != rate) {
+                clipMeter.setSampleRate(block->sampleRateSps);
+            }
             rate = block->sampleRateSps;
             analyzer->setSampleRate(rate);
             trace.clear();
@@ -477,6 +490,10 @@ void Receiver::dspLoop() {
         blockTime = block->firstSampleUtc;
         m_recorder.offer(*block);
         analyzer->process(block->bytes, sink);
+        clipMeter.process(block->bytes);
+        m_clippedFraction.store(static_cast<float>(clipMeter.clippedFraction()),
+                                std::memory_order_relaxed);
+        m_overloaded.store(clipMeter.overloaded(), std::memory_order_relaxed);
 
         bool reconfigure = false;
         if (m_demodSettings.update()) {
