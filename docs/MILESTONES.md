@@ -265,3 +265,14 @@ Additions asked for after the milestones, still v1 scope.
 - [x] **Update check (0.11.0).** Off by default: Settings › Updates turns on a daily check of `zarescope.eu/latest.json`, and Zarescope › Check for Updates… asks at once. A newer version shows as a pill in the status bar and a line in About, linking to the download page; nothing is installed. DECISIONS.md, 2026-11-12.
 - [x] **The status bar shows in full (0.11.0).** The body area left out the 8-px gap before the status bar, so the bar's bottom 8 px fell below the window's edge.
 - [x] **Units (0.12.0).** Settings › Units shows altitudes, speeds and distances as metric (m, km/h, km, the default), aviation (ft, kt, NM) or imperial (ft, mph, mi); the radar's rings and the station's altitude follow it. Display only: stored values keep their units. DECISIONS.md, 2026-11-12.
+
+## v2 — online services (0.13.0) ✅ (2026-12-10)
+
+Started on 2026-12-10, on request. Each service has its own switch in Settings › Online services; the two that can tell where the station is are off by default.
+
+- [x] **ADS-B preset at the tuner's highest gain (0.13.0).** Weak aircraft at the edge of range are no longer lost to the automatic gain.
+- [x] **Space weather (0.13.0).** NOAA SWPC's R/S/G scales and Kp in the status bar, every 30 minutes. DECISIONS.md, 2026-12-10.
+- [x] **Catalog check (0.13.0).** Once a day, SatNOGS DB says whether each catalog frequency is still active; the Satellites tab warns when it isn't. The catalog stays the only source of frequencies.
+- [x] **Sky check (0.13.0).** Off by default. adsb.lol's aircraft near the station, compared with what is received, as grey rings on the radar.
+- [x] **Flight routes (0.13.0).** Off by default. Routes from adsb.im in the aircraft tooltips and radar labels, over plain HTTP as the service asks. DECISIONS.md, 2026-12-10.
+- [x] **Gear pages on the website.** Antennas and setup for each goal, EN and RO. DECISIONS.md, 2026-12-10.
