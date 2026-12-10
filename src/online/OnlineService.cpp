@@ -167,6 +167,12 @@ void OnlineService::setSwitches(const OnlineSwitches& switches) {
             m_skyAttempt.reset();
             m_skyRequested = false;
         }
+        if (!switches.routes) {
+            m_snapshot.routes = RoutesState{};
+            m_routeAsked.clear();
+            m_routesAttempt.reset();
+            m_routesFailed = false;
+        }
         m_snapshot.switches = switches;
         poke();
     }
@@ -211,6 +217,50 @@ void OnlineService::checkSkyNow() {
         poke();
     }
     m_wake.notify_all();
+}
+
+void OnlineService::setRouteQueries(std::vector<RouteQuery> queries) {
+    bool fresh = false;
+    {
+        const std::scoped_lock lock(m_mutex);
+        // Wake the worker only for a callsign it hasn't seen: positions
+        // change every frame, callsigns rarely.
+        for (const RouteQuery& query : queries) {
+            if (!m_routeAsked.contains(query.callsign)) {
+                fresh = true;
+                break;
+            }
+        }
+        m_routeQueries = std::move(queries);
+        if (fresh) {
+            m_poked[kRoutesFeed] = true;
+            m_busy[kRoutesFeed] = true;
+        }
+    }
+    if (fresh) {
+        m_wake.notify_all();
+    }
+}
+
+std::vector<RouteQuery> OnlineService::routesToAsk(Clock::time_point now) const {
+    std::vector<RouteQuery> ask;
+    for (const RouteQuery& query : m_routeQueries) {
+        if (query.callsign.empty()) {
+            continue;
+        }
+        const auto asked = m_routeAsked.find(query.callsign);
+        const bool recent =
+            asked != m_routeAsked.end() && now >= asked->second && now - asked->second < kRouteKeep;
+        const bool queued = std::ranges::any_of(
+            ask, [&](const RouteQuery& q) { return q.callsign == query.callsign; });
+        if (!recent && !queued) {
+            ask.push_back(query);
+            if (ask.size() == kRoutesPerBatch) {
+                break;
+            }
+        }
+    }
+    return ask;
 }
 
 OnlineSnapshot OnlineService::snapshot() const {
@@ -333,6 +383,50 @@ void OnlineService::fetchSky(std::unique_lock<std::mutex>& lock) {
     }
 }
 
+void OnlineService::fetchRoutes(std::unique_lock<std::mutex>& lock) {
+    const auto started = Clock::now();
+    const std::vector<RouteQuery> ask = routesToAsk(started);
+    m_routesAttempt = started;
+    m_snapshot.routes.fetching = true;
+    lock.unlock();
+
+    std::string error;
+    std::optional<std::vector<Route>> routes;
+    if (const auto body = m_options.post(std::string(kRoutesUrl), routesetBody(ask), error)) {
+        routes = parseRoutes(*body, error);
+    }
+
+    lock.lock();
+    m_snapshot.routes.fetching = false;
+    if (!m_snapshot.switches.routes) {
+        return;  // switched off meanwhile
+    }
+    if (!routes) {
+        m_snapshot.routes.error = error;
+        m_routesFailed = true;
+        return;
+    }
+    m_routesFailed = false;
+    m_snapshot.routes.error.clear();
+    const auto now = Clock::now();
+    // Forget what is over an hour old, so the map doesn't grow all day.
+    std::erase_if(m_routeAsked, [&](const auto& entry) {
+        return now < entry.second || now - entry.second >= kRouteKeep;
+    });
+    std::erase_if(m_snapshot.routes.byCallsign,
+                  [&](const auto& entry) { return !m_routeAsked.contains(entry.first); });
+    for (const RouteQuery& query : ask) {
+        m_routeAsked[query.callsign] = now;
+        // Unknown unless the answer says otherwise.
+        m_snapshot.routes.byCallsign[query.callsign] = Route{.callsign = query.callsign};
+    }
+    for (Route& route : *routes) {
+        if (m_routeAsked.contains(route.callsign)) {
+            m_snapshot.routes.byCallsign[route.callsign] = std::move(route);
+        }
+    }
+}
+
 bool OnlineService::due(Feed feed, bool warm) const {
     const auto now = Clock::now();
     const OnlineSwitches& on = m_snapshot.switches;
@@ -361,6 +455,19 @@ bool OnlineService::due(Feed feed, bool warm) const {
                        m_snapshot.sky.error.empty() ? kSkyMinGap : kRetryAfter, now);
         return asked || periodic;
     }
+    case kRoutesFeed: {
+        if (!warm || !on.routes || !m_options.post || m_snapshot.routes.fetching) {
+            return false;
+        }
+        // At most one batch every 30 s (adsb.im asks for that); after a
+        // failure, wait 15 minutes.
+        const auto gap =
+            m_routesFailed ? Clock::duration(kRetryAfter) : Clock::duration(kRoutesMinGap);
+        if (m_routesAttempt && now >= *m_routesAttempt && now - *m_routesAttempt < gap) {
+            return false;
+        }
+        return !routesToAsk(now).empty();
+    }
     case kFeedCount: break;
     }
     return false;
@@ -378,6 +485,7 @@ void OnlineService::run(Feed feed) {
             case kSpaceWeatherFeed: fetchSpaceWeather(lock); break;
             case kCatalogFeed: fetchCatalog(lock); break;
             case kSkyFeed: fetchSky(lock); break;
+            case kRoutesFeed: fetchRoutes(lock); break;
             case kFeedCount: break;
             }
             continue;  // something may have changed meanwhile

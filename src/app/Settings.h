@@ -62,6 +62,9 @@ struct Settings {
     bool onlineSpaceWeather = true;
     bool onlineCatalogCheck = true;
     bool onlineSkyCheck = false;
+    // Flight routes from adsb.im (callsigns and positions of the aircraft on
+    // screen, over plain HTTP): off until the user turns it on.
+    bool onlineRoutes = false;
     bool operator==(const Settings&) const = default;
 };
 

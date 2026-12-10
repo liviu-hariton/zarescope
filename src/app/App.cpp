@@ -422,9 +422,19 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
         }
         options.switches = {.spaceWeather = settings.onlineSpaceWeather,
                             .catalogCheck = settings.onlineCatalogCheck,
-                            .skyCheck = settings.onlineSkyCheck};
+                            .skyCheck = settings.onlineSkyCheck,
+                            .routes = settings.onlineRoutes};
         options.fetch = [userAgent](const std::string& url, std::string& error) {
             return net::httpGet(url, userAgent, online::OnlineService::kMaxAnswerBytes, error);
+        };
+        // adsb.im asks for plain HTTP and a contact in the User-Agent: the
+        // project's public address, never the user's.
+        options.post = [routesAgent = std::string("Zarescope/") + ZARESCOPE_VERSION +
+                                      " (+https://zarescope.eu; hello@zarescope.eu)"](
+                           const std::string& url, const std::string& body, std::string& error) {
+            return net::httpPost(url, routesAgent, "application/json", body,
+                                 online::OnlineService::kMaxAnswerBytes, error,
+                                 net::Scheme::AllowHttp);
         };
         s.online = std::make_unique<online::OnlineService>(std::move(options));
         services.online = s.online.get();

@@ -205,6 +205,84 @@ std::string nearbyAircraftUrl(double latDeg, double lonDeg, int radiusNm) {
     return url;
 }
 
+std::string routesetBody(const std::vector<RouteQuery>& queries) {
+    json planes = json::array();
+    for (const RouteQuery& query : queries) {
+        planes.push_back({{"callsign", query.callsign},
+                          {"lat", query.position.latDeg},
+                          {"lng", query.position.lonDeg}});
+    }
+    return json{{"planes", planes}}.dump();
+}
+
+std::optional<std::vector<Route>> parseRoutes(std::string_view text, std::string& error) {
+    try {
+        const json answer = json::parse(text);
+        if (!answer.is_array()) {
+            error = "routes: the answer is not a list";
+            return std::nullopt;
+        }
+        std::vector<Route> routes;
+        for (const json& entry : answer) {
+            if (!entry.is_object() || !entry.contains("callsign") ||
+                !entry["callsign"].is_string()) {
+                continue;
+            }
+            Route route;
+            route.callsign = trimmed(entry["callsign"].get<std::string>());
+            if (const auto airports = entry.find("_airports");
+                airports != entry.end() && airports->is_array()) {
+                for (const json& item : *airports) {
+                    if (!item.is_object()) {
+                        continue;
+                    }
+                    Airport airport;
+                    auto text = [&](const char* key) {
+                        const auto it = item.find(key);
+                        return it != item.end() && it->is_string() ? it->get<std::string>()
+                                                                   : std::string{};
+                    };
+                    airport.iata = text("iata");
+                    airport.icao = text("icao");
+                    airport.location = text("location");
+                    if (!airport.iata.empty() || !airport.icao.empty()) {
+                        route.airports.push_back(std::move(airport));
+                    }
+                }
+            }
+            if (const auto plausible = entry.find("plausible"); plausible != entry.end()) {
+                if (plausible->is_boolean()) {
+                    route.plausible = plausible->get<bool>();
+                } else if (plausible->is_number_integer()) {
+                    route.plausible = plausible->get<int>() != 0;
+                }
+            }
+            routes.push_back(std::move(route));
+        }
+        return routes;
+    } catch (const json::exception& e) {
+        error = std::string("routes: ") + e.what();
+        return std::nullopt;
+    }
+}
+
+std::string routeCodes(const Route& route) {
+    std::string text;
+    for (const Airport& airport : route.airports) {
+        text += (text.empty() ? "" : " → ") + (airport.iata.empty() ? airport.icao : airport.iata);
+    }
+    return text;
+}
+
+std::string routePlaces(const Route& route) {
+    std::string text;
+    for (const Airport& airport : route.airports) {
+        const std::string& name = airport.location.empty() ? airport.icao : airport.location;
+        text += (text.empty() ? "" : " → ") + name;
+    }
+    return text;
+}
+
 std::optional<std::vector<Transmitter>> parseTransmitters(std::string_view text,
                                                           std::string& error) {
     try {

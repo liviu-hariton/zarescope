@@ -378,6 +378,10 @@ enum class StringId {
     TipCatalogOthers,
     CatalogFailed,
     NoAircraftReceived,
+    OnlineRoutes,
+    OnlineRoutesNote,
+    RouteLine,
+    RouteDoubtful,
     Count  // keep last
 };
 

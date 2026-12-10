@@ -47,8 +47,31 @@ void arrow(ImDrawList& drawList, ImVec2 c, float size, double trackDeg, ImU32 co
 
 }  // namespace
 
+const online::Route* AircraftView::routeOf(const std::string& callsign) const {
+    if (m_routes == nullptr || callsign.empty()) {
+        return nullptr;
+    }
+    const auto found = m_routes->find(callsign);
+    return found == m_routes->end() || found->second.airports.empty() ? nullptr : &found->second;
+}
+
+std::string AircraftView::routeTip(UiKit& ui, const std::string& callsign) const {
+    const online::Route* route = routeOf(callsign);
+    if (route == nullptr) {
+        return {};
+    }
+    std::string tip =
+        "\n" + ui.trf(StringId::RouteLine, online::routeCodes(*route), online::routePlaces(*route));
+    if (route->plausible == false) {
+        tip += "\n" + std::string(ui.tr(StringId::RouteDoubtful));
+    }
+    return tip;
+}
+
 void AircraftView::draw(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::AircraftStore& store,
-                        UnitSystem units, const std::vector<online::NearbyAircraft>* online) {
+                        UnitSystem units, const std::vector<online::NearbyAircraft>* online,
+                        const std::map<std::string, online::Route>* routes) {
+    m_routes = routes;
     if (m_selected && !store.aircraft().contains(*m_selected)) {
         m_selected.reset();
     }
@@ -206,6 +229,7 @@ void AircraftView::drawTable(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::Air
                 tip += " · " + plane->type;
             }
             tip += " · " + std::to_string(aircraft->messages);
+            tip += routeTip(ui, aircraft->callsign);
             ImGui::SetTooltip("%s", tip.c_str());
         }
         ImGui::TableSetColumnIndex(2);
@@ -366,6 +390,12 @@ void AircraftView::drawRadar(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::Air
             const Measurement altitude = formatAltitude(*aircraft.altitudeFt, units);
             text += "\n" + altitude.value + " " + std::string(altitude.unit);
         }
+        // On the label only when adsb.im thinks it fits; a doubtful one is
+        // in the tooltip, with the doubt.
+        if (const online::Route* route = routeOf(aircraft.callsign);
+            route != nullptr && route->plausible != false) {
+            text += "\n" + online::routeCodes(*route);
+        }
         ui.drawText(drawList, TypeRole::MonoSmall, ImVec2(at.x + 10.0F, at.y - 8.0F),
                     ui.color(stale ? "text/disabled" : "text/primary"), text);
         const float d = std::hypot(mouse.x - at.x, mouse.y - at.y);
@@ -393,7 +423,8 @@ void AircraftView::drawRadar(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::Air
             const Measurement altitude = formatAltitude(*hoveredGhost->altitudeFt, units);
             name += " · " + altitude.value + " " + std::string(altitude.unit);
         }
-        const std::string tip = ui.trf(StringId::TipOnlineAircraft, name);
+        const std::string tip =
+            ui.trf(StringId::TipOnlineAircraft, name) + routeTip(ui, hoveredGhost->callsign);
         ImGui::SetTooltip("%s", tip.c_str());
     }
 }

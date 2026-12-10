@@ -19,12 +19,17 @@
 //                   every 5 minutes (adsb.lol allows 500 requests a day
 //                   without a key), or when the user asks (at most every
 //                   30 s). Not cached: it is about now.
+//   Routes          off by default: it sends the callsigns and positions of
+//                   the aircraft on screen (received ones, and the sky
+//                   check's), over plain HTTP as adsb.im asks. One batch at
+//                   most every 30 s, only for callsigns not asked about in the
+//                   last hour (at most 50 a batch). Kept in memory only.
 //
 // A request that fails is tried again 15 minutes later, silently; the error
 // stays in the snapshot for the UI. Every request carries the app's
 // identifiable User-Agent and nothing else about the user (net::httpGet).
 //
-// The worker takes the download as a function, so the tests give it a fake
+// The workers take the download (and the routes' POST) as functions, so the tests give it a fake
 // one and no network is needed.
 
 #pragma once
@@ -51,6 +56,7 @@ struct OnlineSwitches {
     bool spaceWeather = true;
     bool catalogCheck = true;
     bool skyCheck = false;
+    bool routes = false;
     bool operator==(const OnlineSwitches&) const = default;
 };
 
@@ -76,11 +82,20 @@ struct CatalogState {
     bool fetching = false;
 };
 
+struct RoutesState {
+    // By callsign (trimmed). A callsign adsb.im doesn't know is here too,
+    // with no airports.
+    std::map<std::string, Route> byCallsign;
+    std::string error;  // the last batch's, if it failed
+    bool fetching = false;
+};
+
 struct OnlineSnapshot {
     OnlineSwitches switches;
     SpaceWeatherState spaceWeather;
     SkyState sky;
     CatalogState catalog;
+    RoutesState routes;
 };
 
 // Whether a periodic request is due: never sooner than `retry` after the
@@ -97,12 +112,18 @@ public:
     static constexpr auto kSkyEvery = std::chrono::minutes(5);
     static constexpr auto kSkyMinGap = std::chrono::seconds(30);
     static constexpr auto kRetryAfter = std::chrono::minutes(15);
+    static constexpr auto kRoutesMinGap = std::chrono::seconds(30);
+    static constexpr auto kRouteKeep = std::chrono::hours(1);
+    static constexpr size_t kRoutesPerBatch = 50;
     static constexpr int kSkyRadiusNm = 100;  // about 185 km
     static constexpr size_t kMaxAnswerBytes = size_t{2} * 1024 * 1024;
 
     // Downloads `url`: the body, or std::nullopt with `error`. Blocking.
     using Fetch =
         std::function<std::optional<std::string>(const std::string& url, std::string& error)>;
+    // Sends `body` (JSON) to `url`: the answer, or std::nullopt with `error`.
+    using Post = std::function<std::optional<std::string>(
+        const std::string& url, const std::string& body, std::string& error)>;
     struct Options {
         std::filesystem::path cacheDir;  // created on the first write
         std::vector<uint32_t> noradIds;  // the satellite catalog's
@@ -111,6 +132,7 @@ public:
         // opens first).
         std::chrono::milliseconds startDelay = std::chrono::seconds(5);
         Fetch fetch;  // required
+        Post post;    // for the routes; without it they are never asked
     };
 
     explicit OnlineService(Options options);
@@ -126,13 +148,16 @@ public:
     // Whether the sky check's answer is on screen (the Aircraft tab).
     void setSkyWanted(bool wanted);
     void checkSkyNow();
+    // The aircraft whose routes are wanted (those on screen). Their callsigns
+    // not asked about lately go in the next batch. Cheap; call every frame.
+    void setRouteQueries(std::vector<RouteQuery> queries);
 
     [[nodiscard]] OnlineSnapshot snapshot() const;
     // Blocks until the worker has nothing left to do right now. For tests.
     void waitIdle();
 
 private:
-    enum Feed : uint8_t { kSpaceWeatherFeed, kCatalogFeed, kSkyFeed, kFeedCount };
+    enum Feed : uint8_t { kSpaceWeatherFeed, kCatalogFeed, kSkyFeed, kRoutesFeed, kFeedCount };
 
     void run(Feed feed);
     // Whether `feed` has a request to make now (called with the lock held).
@@ -142,6 +167,9 @@ private:
     void fetchSpaceWeather(std::unique_lock<std::mutex>& lock);
     void fetchCatalog(std::unique_lock<std::mutex>& lock);
     void fetchSky(std::unique_lock<std::mutex>& lock);
+    void fetchRoutes(std::unique_lock<std::mutex>& lock);
+    // The queries whose callsign hasn't been asked about within kRouteKeep.
+    std::vector<RouteQuery> routesToAsk(Clock::time_point now) const;
 
     const Options m_options;
 
@@ -155,9 +183,13 @@ private:
     std::optional<Clock::time_point> m_spaceWeatherAttempt;
     std::optional<Clock::time_point> m_catalogAttempt;
     std::optional<Clock::time_point> m_skyAttempt;
+    std::vector<RouteQuery> m_routeQueries;
+    std::map<std::string, Clock::time_point> m_routeAsked;  // by callsign
+    std::optional<Clock::time_point> m_routesAttempt;
+    bool m_routesFailed = false;
     // Per feed: something changed (look again now); between two sleeps.
-    std::array<bool, kFeedCount> m_poked{true, true, true};
-    std::array<bool, kFeedCount> m_busy{true, true, true};
+    std::array<bool, kFeedCount> m_poked{true, true, true, true};
+    std::array<bool, kFeedCount> m_busy{true, true, true, true};
     bool m_quit = false;
     std::array<std::thread, kFeedCount> m_workers;
 };

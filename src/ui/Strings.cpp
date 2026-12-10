@@ -541,8 +541,8 @@ constexpr std::array<Entry, kStringCount> kStrings{{
      "Copiat"},
     {StringId::AboutLicence, "Free software under the GNU General Public License, version 3 or later.",
      "Software liber, sub licența GNU General Public License, versiunea 3 sau ulterioară."},
-    {StringId::AboutCredits, "Built with Dear ImGui, ImPlot, GLFW, librtlsdr (RTL-SDR Blog), libusb, KissFFT, miniaudio, sgp4 and nlohmann/json. Orbits from CelesTrak. Space weather from NOAA SWPC, satellite frequencies from SatNOGS DB (CC BY-SA 4.0), aircraft nearby from adsb.lol (ODbL). Satellite images by SatDump, installed separately. Fonts: Inter and JetBrains Mono (SIL Open Font License).",
-     "Construit cu Dear ImGui, ImPlot, GLFW, librtlsdr (RTL-SDR Blog), libusb, KissFFT, miniaudio, sgp4 și nlohmann/json. Orbite de la CelesTrak. Vremea spațială de la NOAA SWPC, frecvențele sateliților din SatNOGS DB (CC BY-SA 4.0), aeronavele din apropiere de la adsb.lol (ODbL). Imaginile din sateliți le face SatDump, instalat separat. Fonturi: Inter și JetBrains Mono (SIL Open Font License)."},
+    {StringId::AboutCredits, "Built with Dear ImGui, ImPlot, GLFW, librtlsdr (RTL-SDR Blog), libusb, KissFFT, miniaudio, sgp4 and nlohmann/json. Orbits from CelesTrak. Space weather from NOAA SWPC, satellite frequencies from SatNOGS DB (CC BY-SA 4.0), aircraft nearby from adsb.lol (ODbL), flight routes from adsb.im. Satellite images by SatDump, installed separately. Fonts: Inter and JetBrains Mono (SIL Open Font License).",
+     "Construit cu Dear ImGui, ImPlot, GLFW, librtlsdr (RTL-SDR Blog), libusb, KissFFT, miniaudio, sgp4 și nlohmann/json. Orbite de la CelesTrak. Vremea spațială de la NOAA SWPC, frecvențele sateliților din SatNOGS DB (CC BY-SA 4.0), aeronavele din apropiere de la adsb.lol (ODbL), rutele zborurilor de la adsb.im. Imaginile din sateliți le face SatDump, instalat separat. Fonturi: Inter și JetBrains Mono (SIL Open Font License)."},
     {StringId::AboutCopyright, "© {} Liviu Hariton and contributors",
      "© {} Liviu Hariton și contribuitorii"},
     {StringId::Close, "Close",
@@ -637,6 +637,14 @@ constexpr std::array<Entry, kStringCount> kStrings{{
      "Verificarea SatNOGS a eșuat ({})."},
     {StringId::NoAircraftReceived, "No aircraft received yet.",
      "Nicio aeronavă recepționată încă."},
+    {StringId::OnlineRoutes, "Flight routes from adsb.im",
+     "Rutele zborurilor de la adsb.im"},
+    {StringId::OnlineRoutesNote, "Where the aircraft on screen fly from and to, in their tooltips and on the radar. Sends their callsigns and positions, unencrypted, as adsb.im asks. For non-commercial use; adsb.im publishes no other terms.",
+     "De unde și până unde zboară aeronavele de pe ecran, în descrierile lor și pe radar. Trimite indicativele și pozițiile lor, necriptat, cum cere adsb.im. Pentru uz necomercial; adsb.im nu publică alte condiții."},
+    {StringId::RouteLine, "Route {} · {} (adsb.im)",
+     "Ruta {} · {} (adsb.im)"},
+    {StringId::RouteDoubtful, "adsb.im isn't sure this route fits where the aircraft is.",
+     "adsb.im nu e sigur că ruta se potrivește cu poziția aeronavei."},
 }};
 
 constexpr bool rowsMatchIds() {

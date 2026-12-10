@@ -291,9 +291,30 @@ void MainWindow::pullData() {
         online::OnlineService& service = *m_services.online;
         service.setSwitches({.spaceWeather = m_settings.onlineSpaceWeather,
                              .catalogCheck = m_settings.onlineCatalogCheck,
-                             .skyCheck = m_settings.onlineSkyCheck});
+                             .skyCheck = m_settings.onlineSkyCheck,
+                             .routes = m_settings.onlineRoutes});
         service.setStation(m_aircraft.station());
         service.setSkyWanted(m_tab == Tab::Aircraft);
+        // Routes: only for the aircraft on screen, received or seen by the
+        // sky check, while the Aircraft tab is open.
+        std::vector<online::RouteQuery> routeQueries;
+        if (m_settings.onlineRoutes && m_tab == Tab::Aircraft) {
+            for (const auto& [icao, aircraft] : m_aircraft.aircraft()) {
+                if (!aircraft.callsign.empty() && aircraft.position) {
+                    routeQueries.push_back(
+                        {.callsign = aircraft.callsign, .position = *aircraft.position});
+                }
+            }
+            if (m_online.switches.skyCheck && m_online.sky.aircraft) {
+                for (const online::NearbyAircraft& plane : *m_online.sky.aircraft) {
+                    if (!plane.callsign.empty() && plane.position && !plane.onGround) {
+                        routeQueries.push_back(
+                            {.callsign = plane.callsign, .position = *plane.position});
+                    }
+                }
+            }
+        }
+        service.setRouteQueries(std::move(routeQueries));
         m_online = service.snapshot();
     }
     // A preset's gain ends when the stick leaves the preset's frequency.
@@ -1361,8 +1382,11 @@ void MainWindow::drawAircraftArea(ImVec2 origin, ImVec2 size) {
         }
         return;
     }
+    const auto* routes = m_services.online != nullptr && m_online.switches.routes
+                             ? &m_online.routes.byCallsign
+                             : nullptr;
     m_aircraftView.draw(m_ui, inner, innerSize, m_aircraft, unitSystemFromKey(m_settings.units),
-                        sky);
+                        sky, routes);
 }
 
 void MainWindow::applyAdsbPreset() {
@@ -2250,6 +2274,8 @@ void MainWindow::drawOnlineSettings() {
     secondaryText(m_ui.tr(StringId::OnlineCatalogNote));
     ImGui::Checkbox(cstr(m_ui.tr(StringId::OnlineSky)).c_str(), &m_settings.onlineSkyCheck);
     secondaryText(m_ui.tr(StringId::OnlineSkyNote));
+    ImGui::Checkbox(cstr(m_ui.tr(StringId::OnlineRoutes)).c_str(), &m_settings.onlineRoutes);
+    secondaryText(m_ui.tr(StringId::OnlineRoutesNote));
 }
 
 // Settings › Updates: the daily check (off by default), what it sends, a

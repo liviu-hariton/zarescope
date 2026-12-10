@@ -211,6 +211,7 @@ TEST_CASE("updates: the settings keep what the check found") {
     settings.updateCheckedUtc = std::chrono::floor<std::chrono::seconds>(SystemClock::now());
     settings.onlineSpaceWeather = false;
     settings.onlineSkyCheck = true;
+    settings.onlineRoutes = true;
     std::string warning;
     const auto back = app::parseSettings(app::settingsToJson(settings), warning);
     CHECK(warning.empty());
@@ -222,10 +223,11 @@ TEST_CASE("updates: the settings keep what the check found") {
     CHECK_FALSE(defaults.updateCheckedUtc.has_value());
     CHECK(defaults.latestVersion.empty());
     // Online services: the two that send nothing about the user are on, the
-    // sky check (which sends the station) is off.
+    // sky check and the routes (which send locations) are off.
     CHECK(defaults.onlineSpaceWeather);
     CHECK(defaults.onlineCatalogCheck);
     CHECK_FALSE(defaults.onlineSkyCheck);
+    CHECK_FALSE(defaults.onlineRoutes);
 
     // A hand-edited file with nonsense in it: ignored, not fatal.
     const auto odd = app::parseSettings(

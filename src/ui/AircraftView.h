@@ -27,7 +27,9 @@
 #include "ui/Units.h"
 
 #include <cstdint>
+#include <map>
 #include <optional>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -36,9 +38,11 @@ namespace zarescope::ui {
 class AircraftView {
 public:
     // Draws into [pos, pos + size].
-    // `online` is the sky check's answer, or null when there is none.
+    // `online` is the sky check's answer, `routes` adsb.im's routes by
+    // callsign; null when there are none.
     void draw(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::AircraftStore& store,
-              UnitSystem units, const std::vector<online::NearbyAircraft>* online = nullptr);
+              UnitSystem units, const std::vector<online::NearbyAircraft>* online = nullptr,
+              const std::map<std::string, online::Route>* routes = nullptr);
 
 private:
     void drawTable(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::AircraftStore& store,
@@ -49,6 +53,11 @@ private:
     std::optional<uint32_t> m_selected;
     // This frame's sky check, by ICAO address (empty without one).
     std::unordered_map<uint32_t, const online::NearbyAircraft*> m_online;
+    const std::map<std::string, online::Route>* m_routes = nullptr;  // this frame's
+    // A known route for this callsign, or null.
+    const online::Route* routeOf(const std::string& callsign) const;
+    // The tooltip's route lines ("" without a known route).
+    std::string routeTip(UiKit& ui, const std::string& callsign) const;
 };
 
 }  // namespace zarescope::ui

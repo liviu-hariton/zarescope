@@ -66,6 +66,20 @@ struct FakeNet {
             return std::nullopt;
         };
     }
+    std::vector<std::string> posted;  // the bodies sent
+    OnlineService::Post post() {
+        return [this](const std::string& url, const std::string& body,
+                      std::string& error) -> std::optional<std::string> {
+            const std::scoped_lock lock(mutex);
+            asked.push_back(url);
+            posted.push_back(body);
+            if (fail) {
+                error = "Couldn't resolve host name";
+                return std::nullopt;
+            }
+            return readData("adsbim_routeset.json");
+        };
+    }
     size_t count(std::string_view part) {
         const std::scoped_lock lock(mutex);
         return static_cast<size_t>(std::count_if(asked.begin(), asked.end(), [&](const auto& url) {
@@ -302,4 +316,99 @@ TEST_CASE("online: failures are kept as errors and the cached answer stays") {
     service.setSkyWanted(true);
     service.waitIdle();
     CHECK(net.count("") == asked);
+}
+
+TEST_CASE("online: routes parse adsb.im's answer") {
+    std::string error;
+    const auto routes = parseRoutes(readData("adsbim_routeset.json"), error);
+    REQUIRE_MESSAGE(routes, error);
+    REQUIRE(routes->size() == 2);
+    const Route& thy = routes->at(0);
+    CHECK(thy.callsign == "THY3HF");
+    REQUIRE(thy.airports.size() == 2);
+    CHECK(thy.airports[0].icao == "LROP");
+    CHECK(routeCodes(thy) == "OTP → IST");
+    CHECK(routePlaces(thy) == "Bucharest → Istanbul");
+    CHECK(thy.plausible == false);
+    const Route& unknown = routes->at(1);
+    CHECK(unknown.airports.empty());
+    CHECK(routeCodes(unknown).empty());
+    CHECK_FALSE(unknown.plausible);
+
+    CHECK_FALSE(parseRoutes("{}", error));
+    CHECK_FALSE(parseRoutes("not json", error));
+
+    const auto body = routesetBody(
+        {RouteQuery{.callsign = "DLH4AB", .position = {.latDeg = 50.25, .lonDeg = 8.5}}});
+    CHECK(body == R"({"planes":[{"callsign":"DLH4AB","lat":50.25,"lng":8.5}]})");
+}
+
+TEST_CASE("online: routes are asked once per callsign, only when switched on") {
+    FakeNet net;
+    OnlineService service(OnlineService::Options{
+        .cacheDir = scratchDir("online-routes"),
+        .noradIds = {},
+        .switches = {.spaceWeather = false, .catalogCheck = false, .skyCheck = false},
+        .startDelay = 0ms,
+        .fetch = net.fetch(),
+        .post = net.post()});
+    const std::vector<RouteQuery> queries{
+        {.callsign = "THY3HF", .position = {.latDeg = 44.0, .lonDeg = 27.0}},
+        {.callsign = "ZZZ999", .position = {.latDeg = 44.5, .lonDeg = 27.5}},
+        {.callsign = "THY3HF", .position = {.latDeg = 44.0, .lonDeg = 27.0}},
+        {.callsign = "", .position = {.latDeg = 44.5, .lonDeg = 27.5}}};
+    service.setRouteQueries(queries);
+    service.waitIdle();
+    CHECK(net.count("") == 0);  // off by default
+
+    service.setSwitches(
+        {.spaceWeather = false, .catalogCheck = false, .skyCheck = false, .routes = true});
+    service.waitIdle();
+    REQUIRE(net.count("http://adsb.im/api/0/routeset") == 1);
+    // Each callsign once, the empty one left out.
+    CHECK(net.posted.back() == R"({"planes":[{"callsign":"THY3HF","lat":44.0,"lng":27.0},)"
+                               R"({"callsign":"ZZZ999","lat":44.5,"lng":27.5}]})");
+    auto routes = service.snapshot().routes;
+    CHECK(routes.error.empty());
+    REQUIRE(routes.byCallsign.contains("THY3HF"));
+    CHECK(routeCodes(routes.byCallsign.at("THY3HF")) == "OTP → IST");
+    REQUIRE(routes.byCallsign.contains("ZZZ999"));
+    CHECK(routes.byCallsign.at("ZZZ999").airports.empty());
+
+    // The same callsigns again, positions moved: nothing new to ask.
+    service.setRouteQueries({{.callsign = "THY3HF", .position = {.latDeg = 44.1, .lonDeg = 27.1}}});
+    service.waitIdle();
+    CHECK(net.count("adsb.im") == 1);
+    // A new callsign within 30 s of the last batch waits.
+    service.setRouteQueries({{.callsign = "WZZ1", .position = {.latDeg = 44.1, .lonDeg = 27.1}}});
+    service.waitIdle();
+    CHECK(net.count("adsb.im") == 1);
+
+    // Switched off: forgotten.
+    service.setSwitches({.spaceWeather = false, .catalogCheck = false, .skyCheck = false});
+    service.waitIdle();
+    CHECK(service.snapshot().routes.byCallsign.empty());
+}
+
+TEST_CASE("online: a failed route batch is an error, not retried at once") {
+    FakeNet net;
+    net.fail = true;
+    OnlineService service(OnlineService::Options{.cacheDir = scratchDir("online-routes-fail"),
+                                                 .noradIds = {},
+                                                 .switches = {.spaceWeather = false,
+                                                              .catalogCheck = false,
+                                                              .skyCheck = false,
+                                                              .routes = true},
+                                                 .startDelay = 0ms,
+                                                 .fetch = net.fetch(),
+                                                 .post = net.post()});
+    service.setRouteQueries({{.callsign = "THY3HF", .position = {.latDeg = 44.0, .lonDeg = 27.0}}});
+    service.waitIdle();
+    CHECK(net.count("adsb.im") == 1);
+    const auto routes = service.snapshot().routes;
+    CHECK(routes.error == "Couldn't resolve host name");
+    CHECK(routes.byCallsign.empty());
+    service.setRouteQueries({{.callsign = "WZZ1", .position = {.latDeg = 44.1, .lonDeg = 27.1}}});
+    service.waitIdle();
+    CHECK(net.count("adsb.im") == 1);
 }

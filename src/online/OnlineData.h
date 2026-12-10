@@ -14,6 +14,11 @@
 //                  https://api.adsb.lol/v2/point/<lat>/<lon>/<radius NM>
 //                    aircraft the network sees around a point (max 250 NM);
 //                    500 requests a day per IP without a key
+//   Routes         adsb.im (non-commercial use; the operator asks for plain
+//                  HTTP, a User-Agent with a contact, and batches at least 30 s
+//                  apart). Terms not published: docs/DECISIONS.md, 2026-12-10.
+//                  http://adsb.im/api/0/routeset  POST {"planes":[{"callsign",
+//                    "lat","lng"}]} → one entry per callsign
 //   Catalog check  SatNOGS DB (Libre Space Foundation), data under CC BY-SA 4.0
 //                  https://db.satnogs.org/api/transmitters/?satellite__norad_cat_id=<id>&format=json
 //
@@ -80,6 +85,39 @@ double roundForPrivacy(double degrees);
 
 // The request for aircraft within `radiusNm` of the (already rounded) point.
 std::string nearbyAircraftUrl(double latDeg, double lonDeg, int radiusNm);
+
+// --- Routes -----------------------------------------------------------------------
+
+inline constexpr std::string_view kRoutesUrl = "http://adsb.im/api/0/routeset";
+
+struct RouteQuery {
+    std::string callsign;   // trimmed, as decoded
+    adsb::LatLon position;  // where the aircraft is: tells reused callsigns apart
+};
+
+struct Airport {
+    std::string iata;      // "OTP"
+    std::string icao;      // "LROP"
+    std::string location;  // "Bucharest"
+};
+
+struct Route {
+    std::string callsign;
+    std::vector<Airport> airports;  // in order; empty when unknown
+    // adsb.im's judgement of whether the route fits where the aircraft is.
+    // nullopt when it gave none.
+    std::optional<bool> plausible;
+};
+
+// The request body for these aircraft.
+std::string routesetBody(const std::vector<RouteQuery>& queries);
+// The answer → one route per callsign it knew about (unknown ones come back
+// with no airports).
+std::optional<std::vector<Route>> parseRoutes(std::string_view json, std::string& error);
+// "OTP → IST" (IATA codes, ICAO where there is no IATA); "" when unknown.
+std::string routeCodes(const Route& route);
+// "Bucharest → Istanbul".
+std::string routePlaces(const Route& route);
 
 // --- Catalog check ----------------------------------------------------------------
 

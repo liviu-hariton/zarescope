@@ -1,0 +1,22 @@
+[
+  {
+    "_airport_codes_iata": "OTP-IST",
+    "_airports": [
+      {"alt_feet": 314.0, "countryiso2": "RO", "iata": "OTP", "icao": "LROP", "lat": 44.572201, "location": "Bucharest", "lon": 26.1022, "name": "Henri Coandă International Airport"},
+      {"alt_feet": 302.0, "countryiso2": "TR", "iata": "IST", "icao": "LTFM", "lat": 41.263889, "location": "Istanbul", "lon": 28.705556, "name": "Istanbul Airport"}
+    ],
+    "airline_code": "THY",
+    "airport_codes": "LROP-LTFM",
+    "callsign": "THY3HF",
+    "number": "3HF",
+    "plausible": false
+  },
+  {
+    "_airport_codes_iata": "unknown",
+    "_airports": [],
+    "airline_code": "unknown",
+    "airport_codes": "unknown",
+    "callsign": "ZZZ999",
+    "number": "unknown"
+  }
+]
