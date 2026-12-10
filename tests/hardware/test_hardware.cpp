@@ -20,8 +20,7 @@ using namespace std::chrono;
 
 TEST_CASE("[hardware] a stick is connected and identifies itself") {
     const auto devices = listRtlSdrDevices();
-    INFO("No RTL-SDR stick found. Plug one in and run again.");
-    REQUIRE_FALSE(devices.empty());
+    REQUIRE_MESSAGE(!devices.empty(), "No RTL-SDR stick found. Plug one in and run again.");
     for (const auto& device : devices) {
         MESSAGE("#" << device.index << " " << device.name << " — manufacturer \""
                     << device.manufacturer << "\", product \"" << device.product << "\", serial \""
