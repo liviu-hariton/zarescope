@@ -1,0 +1,203 @@
+---
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The dimensioned drawings inside the gear pages, in the site's line style:
+// the antenna in Horizon Amber, signals in live teal, the satellite band in
+// pass violet, everything else in the quiet text colours. Words come from the
+// page (labels), numbers are formatted for its language.
+import type { FigureId } from "../i18n/gear";
+import type { Lang } from "../i18n/ui";
+
+interface Props { id: FigureId; labels: string[]; lang: Lang; alt: string }
+const { id, labels: l, lang, alt } = Astro.props;
+const num = (v: number) => v.toLocaleString(lang === "ro" ? "ro-RO" : "en-GB");
+
+// Arm lengths to scale (centimetres; 5.2 px per cm).
+const arms = [75, 60, 53, 16.8, 6.9];
+const pxPerCm = 5.2;
+
+// The band ruler: 80 MHz to 1.1 GHz on a log scale, 20..620 px.
+const fx = (mhz: number) => 20 + ((Math.log10(mhz) - Math.log10(80)) / (Math.log10(1100) - Math.log10(80))) * 600;
+type Band = { lo: number; hi: number; label: number; kind: "near" | "sat" | "other"; row: 0 | 1 | 2 | 3 };
+// row 0/1 above the ruler (near, far), 2/3 below.
+const bands: Band[] = [
+  { lo: 87.5, hi: 108, label: 0, kind: "other", row: 1 },
+  { lo: 118, hi: 137, label: 1, kind: "other", row: 2 },
+  { lo: 137.5, hi: 138.3, label: 2, kind: "sat", row: 0 },
+  { lo: 156, hi: 162, label: 3, kind: "other", row: 1 },
+  { lo: 144, hi: 146, label: 4, kind: "other", row: 3 },
+  { lo: 430, hi: 440, label: 5, kind: "other", row: 2 },
+  { lo: 446, hi: 446.2, label: 6, kind: "near", row: 0 },
+  { lo: 433.05, hi: 434.79, label: 7, kind: "near", row: 1 },
+  { lo: 863, hi: 870, label: 8, kind: "near", row: 1 },
+  { lo: 1089, hi: 1091, label: 9, kind: "other", row: 2 },
+];
+const rowY = [34, 58, 148, 172];
+const ticks: [number, string][] = [[100, "100 MHz"], [200, "200"], [500, "500"], [1000, "1 GHz"]];
+---
+<svg class={`fig fig-${id}`} viewBox={{ lengths: "0 0 640 250", polarisation: "0 0 640 230", chain: "0 0 640 190", dipole: "0 0 640 300", "ground-plane": "0 0 640 270", "v-dipole": "0 0 640 280", bands: "0 0 640 210" }[id]} role="img" aria-label={alt}>
+  {id === "lengths" && (
+    <g>
+      {arms.map((cm, i) => {
+        const y = 36 + i * 44;
+        return (
+          <g>
+            <text class="lbl" x="150" y={y + 5} text-anchor="end">{l[i]}</text>
+            <line class="track" x1="170" y1={y} x2={170 + 75 * pxPerCm} y2={y} />
+            <line class="ant" x1="170" y1={y} x2={170 + cm * pxPerCm} y2={y} />
+            <text class="val" x={180 + cm * pxPerCm} y={y + 5}>{num(cm)} cm</text>
+          </g>
+        );
+      })}
+    </g>
+  )}
+
+  {id === "polarisation" && (
+    <g>
+      <path class="wave" d="M30 110 C45 50, 60 50, 75 110 S105 170, 120 110 S150 50, 165 110 S195 170, 210 110" />
+      <path class="arrow" d="M30 110 H228 M220 104 L228 110 L220 116" />
+      <text class="lbl" x="120" y="205" text-anchor="middle">{l[0]}</text>
+      <path class="ant" d="M360 36 V102 M360 118 V184" />
+      <rect class="base" x="353" y="102" width="14" height="16" rx="2" />
+      <text class="lbl" x="360" y="215" text-anchor="middle">{l[1]}</text>
+      <path class="ant dim" d="M462 110 H526 M542 110 H606" />
+      <rect class="base" x="526" y="103" width="16" height="14" rx="2" />
+      <text class="lbl" x="534" y="205" text-anchor="middle">{l[2]}</text>
+      <text class="val warn" x="534" y="160" text-anchor="middle">{l[3]}</text>
+    </g>
+  )}
+
+  {id === "chain" && (
+    <g>
+      <path class="ant" d="M40 22 V62 M40 74 V114" />
+      <rect class="base" x="34" y="62" width="12" height="12" rx="2" />
+      <path class="ln" d="M46 68 H96" />
+      <rect class="box" x="96" y="50" width="70" height="36" rx="5" />
+      <text class="val" x="131" y="73" text-anchor="middle">LNA</text>
+      <path class="ln" d="M166 68 H190 C210 68 210 98 230 98 S250 68 270 68 S290 98 310 98 S330 68 350 68 H380" />
+      <rect class="box" x="380" y="52" width="92" height="32" rx="8" />
+      <rect class="box" x="472" y="60" width="18" height="16" rx="2" />
+      <path class="ln" d="M490 68 H520" />
+      <path class="ln" d="M528 42 H612 V96 H528 Z M516 104 H624" />
+      <path class="volt" d="M380 118 H170 M178 112 L170 118 L178 124" />
+      <text class="lbl" x="40" y="140" text-anchor="middle">{l[0]}</text>
+      <text class="lbl" x="131" y="40" text-anchor="middle">{l[1]}</text>
+      <text class="lbl" x="270" y="56" text-anchor="middle">{l[2]}</text>
+      <text class="lbl" x="426" y="40" text-anchor="middle">{l[3]}</text>
+      <text class="lbl" x="570" y="130" text-anchor="middle">{l[4]}</text>
+      <text class="val accent" x="275" y="146" text-anchor="middle">{l[5]}</text>
+    </g>
+  )}
+
+  {id === "dipole" && (
+    <g>
+      <path class="ant" d="M240 30 V140 M240 160 V270" />
+      <rect class="base" x="229" y="140" width="22" height="20" rx="3" />
+      <path class="ln" d="M251 150 C290 150 300 210 340 230" />
+      <path class="measure" d="M290 30 V140 M282 30 H298 M282 140 H298" />
+      <text class="val" x="310" y="82">{l[0]}</text>
+      <text class="lbl small" x="310" y="104">{l[1]}</text>
+      <text class="lbl" x="310" y="126">{l[2]}</text>
+      <path class="arrow" d="M160 250 V50 M154 58 L160 50 L166 58" />
+      <text class="lbl" x="148" y="154" text-anchor="end">{l[3]}</text>
+    </g>
+  )}
+
+  {id === "ground-plane" && (
+    <g>
+      <path class="ant" d="M320 44 V144" />
+      <path class="ant" d="M320 150 L250 220 M320 150 L390 220" />
+      <path class="ant dim" d="M320 150 L290 200 M320 150 L350 200" />
+      <rect class="base" x="310" y="142" width="20" height="14" rx="2" />
+      <path class="ln" d="M320 156 V258" />
+      <path class="measure" d="M360 44 V144 M352 44 H368 M352 144 H368" />
+      <text class="val" x="378" y="100">{l[0]}</text>
+      <text class="val" x="400" y="232">{l[1]}</text>
+      <path class="guide" d="M320 150 H250" />
+      <path class="ln thin" d="M278 150 A42 42 0 0 0 290 180" />
+      <text class="lbl small" x="228" y="174" text-anchor="end">{l[2]}</text>
+      <text class="lbl small" x="332" y="252">{l[3]}</text>
+    </g>
+  )}
+
+  {id === "v-dipole" && (
+    <g>
+      <path class="guide" d="M170 30 V250" />
+      <text class="val" x="170" y="22" text-anchor="middle">{l[2]}</text>
+      <text class="val" x="170" y="268" text-anchor="middle">{l[3]}</text>
+      <path class="ant" d="M130 140 L195 52 M130 140 L195 228" />
+      <rect class="base" x="122" y="133" width="14" height="14" rx="2" />
+      <path class="ln thin" d="M151 112 A35 35 0 0 1 151 168" />
+      <text class="val" x="104" y="145" text-anchor="end">{l[1]}</text>
+      <text class="val" x="206" y="96">{l[0]}</text>
+      <text class="lbl" x="40" y="40">{l[4]}</text>
+      <line class="ground" x1="370" y1="200" x2="620" y2="200" />
+      <path class="ln" d="M495 200 V152" />
+      <path class="ant" d="M420 150 H570" />
+      <text class="lbl" x="370" y="40">{l[5]}</text>
+      <text class="val" x="495" y="130" text-anchor="middle">{l[6]}</text>
+    </g>
+  )}
+
+  {id === "bands" && (
+    <g>
+      <line class="ruler" x1="20" y1="100" x2="620" y2="100" />
+      {ticks.map(([f, t]) => (
+        <g>
+          <line class="tick" x1={fx(f)} y1="110" x2={fx(f)} y2="118" />
+          <text class="tickl" x={fx(f)} y="200" text-anchor="middle">{t}</text>
+        </g>
+      ))}
+      {bands.map((b) => {
+        const x1 = fx(b.lo), x2 = Math.max(fx(b.hi), x1 + 3), mid = (x1 + x2) / 2;
+        const above = b.row < 2, y = rowY[b.row];
+        return (
+          <g class={`band ${b.kind}`}>
+            <rect x={x1} y="94" width={x2 - x1} height="12" rx="1.5" />
+            <line class="lead" x1={mid} y1={above ? y + 6 : 108} x2={mid} y2={above ? 94 : y - 14} />
+            <text x={Math.min(mid, 604)} y={y} text-anchor="middle">{l[b.label]}</text>
+          </g>
+        );
+      })}
+    </g>
+  )}
+</svg>
+
+<style>
+  .fig { width: 100%; height: auto; }
+  .lbl { font: 500 14px var(--sans); fill: var(--text-2); }
+  .lbl.small { font-size: 13px; fill: var(--text-3); }
+  .val { font: 500 13px var(--mono); fill: var(--text); }
+  .val.warn { fill: var(--text-2); }
+  .val.accent { fill: var(--accent); }
+  .ant { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
+  .ant.dim { opacity: 0.5; }
+  .track { stroke: var(--border); stroke-width: 4; stroke-linecap: round; }
+  .base, .box { fill: var(--raised); stroke: var(--text-2); stroke-width: 1.5; }
+  .ln { fill: none; stroke: var(--text-3); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }
+  .ln.thin { stroke-width: 1.25; }
+  .measure { fill: none; stroke: var(--text-2); stroke-width: 1.25; }
+  .guide { fill: none; stroke: var(--text-3); stroke-width: 1.25; stroke-dasharray: 3 5; }
+  .ground { stroke: var(--border-strong); stroke-width: 1.5; }
+  .wave { fill: none; stroke: var(--live); stroke-width: 2.25; }
+  .arrow { fill: none; stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .volt { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 5 4; stroke-linecap: round; stroke-linejoin: round; }
+  .ruler { stroke: var(--border-strong); stroke-width: 2; }
+  .tick { stroke: var(--border-strong); stroke-width: 1.25; }
+  .tickl { font: 400 12px var(--mono); fill: var(--text-3); }
+  .band rect { fill: var(--text-3); }
+  .band text { font: 500 13px var(--sans); fill: var(--text-2); }
+  .band .lead { stroke: var(--border-strong); stroke-width: 1; }
+  .band.near rect { fill: var(--live); }
+  .band.near text { fill: var(--text); }
+  .band.sat rect { fill: var(--pass); }
+  .band.sat text { fill: var(--pass); }
+  /* Phones: the drawing shrinks to about half, so its words grow to stay near 12 px. */
+  @media (max-width: 680px) {
+    .lbl { font-size: 22px; }
+    .lbl.small { font-size: 20px; }
+    .val { font-size: 21px; }
+    .tickl { font-size: 19px; }
+    .band text { font-size: 20px; }
+  }
+</style>

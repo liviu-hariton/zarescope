@@ -1,0 +1,281 @@
+---
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The plate that opens every gear page: a cross-section of where the signal
+// comes from. A house on the horizon, the antenna on it (Horizon Amber, the
+// thing the reader sets up), the transmitters (live teal) or the satellite
+// (pass violet), and the path each signal takes to the antenna. Paths that
+// don't arrive (hills, walls, the low sky) are faint and end in a cross.
+//
+// The drawing is a 1200 × 420 viewBox and the plate keeps that shape, so the
+// tags, in the same units, sit where they belong at any width. When the plate
+// gets too narrow for them, the tags move under it as a list.
+//
+// The one moment of motion: each signal path draws itself once, from the
+// transmitter to the antenna, when the page opens. It is drawn by default;
+// without motion (prefers-reduced-motion) it simply stays drawn.
+import type { SceneId, Tag } from "../i18n/gear";
+import Icon from "./Icon.astro";
+import { routes, type Lang } from "../i18n/ui";
+
+interface Props { scene: SceneId; tags: Tag[]; alt: string; caption: string; lang: Lang; /** The tags as a list on narrow screens (off on the hub, whose goal list follows). */ legend?: boolean }
+const { scene, tags, alt, caption, lang, legend = true } = Astro.props;
+
+type Kind = "antenna" | "source" | "sat" | "lost";
+interface At { x: number; y: number; kind: Kind; end?: boolean }
+// Where each tag sits, in viewBox units, in the order of the page's tags.
+const places: Record<SceneId, At[]> = {
+  overview: [
+    { x: 24, y: 346, kind: "source" },
+    { x: 860, y: 100, kind: "source" },
+    { x: 150, y: 12, kind: "sat" },
+    { x: 1176, y: 346, kind: "source", end: true },
+  ],
+  fm: [
+    { x: 880, y: 248, kind: "antenna" },
+    { x: 24, y: 18, kind: "source" },
+    { x: 1030, y: 14, kind: "source", end: true },
+    { x: 380, y: 346, kind: "lost" },
+  ],
+  aircraft: [
+    { x: 258, y: 18, kind: "antenna" },
+    { x: 860, y: 92, kind: "source" },
+    { x: 1188, y: 346, kind: "lost", end: true },
+    { x: 150, y: 346, kind: "lost" },
+  ],
+  satellites: [
+    { x: 500, y: 346, kind: "antenna" },
+    { x: 912, y: 58, kind: "sat" },
+    { x: 240, y: 196, kind: "lost" },
+    { x: 130, y: 16, kind: "sat" },
+  ],
+  scanning: [
+    { x: 338, y: 92, kind: "antenna", end: true },
+    { x: 540, y: 346, kind: "source" },
+    { x: 790, y: 196, kind: "source" },
+    { x: 1188, y: 346, kind: "source", end: true },
+  ],
+};
+const at = places[scene];
+const pct = (v: number, of: number) => `${((v / of) * 100).toFixed(3)}%`;
+const hatch = `hatch-${scene}`;
+// The app's aircraft mark (design/icons/aircraft.svg), centred on 0,0.
+const plane = "M12 2.8c.8 0 1.4.7 1.4 1.6v4.8l7 4.3v1.9l-7-2.1v4.4l2.3 1.7v1.5L12 20.1l-3.7.8v-1.5l2.3-1.7v-4.4l-7 2.1v-1.9l7-4.3V4.4c0-.9.6-1.6 1.4-1.6z";
+const planeAt = (x: number, y: number, deg: number, s = 1.5) => `translate(${x} ${y}) rotate(${deg}) scale(${s}) translate(-12 -12)`;
+// A small cross where a signal stops.
+const cross = (x: number, y: number) => `M${x - 5} ${y - 5} L${x + 5} ${y + 5} M${x + 5} ${y - 5} L${x - 5} ${y + 5}`;
+const href = (t: Tag) => (t.href ? routes[lang][t.href] : undefined);
+---
+<figure class="plate-fig">
+  <div class="plate">
+    <svg class="scene" viewBox="0 0 1200 420" role="img" aria-label={alt}>
+      <defs>
+        <pattern id={hatch} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+          <line x1="0" y1="0" x2="0" y2="7" class="hatch-line" />
+        </pattern>
+      </defs>
+      <rect x="0" y="330" width="1200" height="90" fill={`url(#${hatch})`} class="under" />
+
+      {scene === "overview" && (
+        <g>
+          <path class="solid" d="M0 330 Q110 230 250 330 Z" />
+          <path class="ln" d="M98 282 L110 110 L122 282 M100 250 L120 215 L103 180 L117 145 M101 250 H119 M103 215 H117 M106 180 H114" />
+          <circle class="tx" cx="110" cy="106" r="4.5" />
+          <path class="orbit" d="M180 240 Q400 -30 800 40" />
+          <g class="sat" transform="translate(509 38) rotate(-35) scale(1.9) translate(-12 -12)">
+            <rect x="9.5" y="8.5" width="5" height="7" rx="1" /><rect x="2" y="9.5" width="5.5" height="5" rx="0.5" /><rect x="16.5" y="9.5" width="5.5" height="5" rx="0.5" /><path d="M7.5 12H9.5M14.5 12H16.5M12 15.5V18.5" />
+          </g>
+          <path class="tx" d={plane} transform={planeAt(1050, 70, -96)} />
+          <path class="solid" d="M540 330 V250 H680 V330 Z M530 252 L610 196 L690 252" />
+          <rect class="ln" x="560" y="272" width="26" height="28" />
+          <rect class="ln" x="632" y="290" width="24" height="40" />
+          <line class="pole" x1="610" y1="198" x2="610" y2="122" />
+          <path class="ant" d="M610 64 V90 M610 96 V120" />
+          <path class="solid" d="M790 330 V292 M778 270 H802 V292 H778 Z" />
+          <circle class="tx" cx="790" cy="281" r="3.5" />
+          <path class="sig draw-x" d="M112 108 L604 86" style="--d: 0ms" />
+          <path class="sig draw-x" d="M520 48 L602 70" style="--d: 120ms" />
+          <path class="sig draw-xr" d="M1038 72 L616 80" style="--d: 240ms" />
+          <path class="sig draw-xr" d="M786 270 L616 102" style="--d: 360ms" />
+        </g>
+      )}
+
+      {scene === "fm" && (
+        <g>
+          <path class="solid" d="M0 330 Q130 230 280 330 Z" />
+          <path class="ln" d="M114 282 L126 108 L138 282 M116 250 L133 215 L121 180 L129 145 M116 250 H136 M119 215 H133 M121 180 H131" />
+          <circle class="tx" cx="126" cy="104" r="4.5" />
+          <rect class="solid" x="430" y="236" width="70" height="94" />
+          <path class="ln" d="M446 256 H484 M446 278 H484 M446 300 H484" />
+          <path class="solid" d="M700 330 V240 H860 V330 Z M690 242 L780 186 L870 242" />
+          <rect class="ln" x="720" y="256" width="50" height="56" />
+          <rect class="base" x="739" y="274" width="12" height="8" rx="1.5" />
+          <path class="ant" d="M745 238 V272 M745 284 V318" />
+          <path class="tx" d={plane} transform={planeAt(1060, 72, -110)} />
+          <path class="sig draw-x" d="M128 108 L740 242" style="--d: 0ms" />
+          <path class="sig draw-xr" d="M1046 80 L752 240" style="--d: 220ms" />
+        </g>
+      )}
+
+      {scene === "aircraft" && (
+        <g>
+          <path class="solid" d="M850 330 Q960 170 1090 330 Z" />
+          <rect class="solid" x="470" y="220" width="60" height="110" />
+          <path class="ln" d="M484 240 H516 M484 262 H516 M484 284 H516 M484 306 H516" />
+          <path class="solid" d="M170 330 V250 H310 V330 Z M160 252 L240 198 L320 252" />
+          <rect class="ln" x="196" y="272" width="26" height="30" />
+          <path class="ant dim" d="M286 276 V300" />
+          <line class="pole" x1="240" y1="200" x2="240" y2="122" />
+          <path class="ant" d="M240 72 V120" />
+          <path class="ant thin" d="M240 120 L224 134 M240 120 L256 134" />
+          <path class="tx" d={plane} transform={planeAt(1010, 62, -88)} />
+          <path class="ghost" d={plane} transform={planeAt(1165, 318, -100, 1.3)} />
+          <path class="lost" d="M1150 314 L1053 289" />
+          <path class="stop" d={cross(1051, 288)} />
+          <path class="lost" d="M290 286 L466 234" />
+          <path class="stop" d={cross(470, 233)} />
+          <path class="sig draw-xr" d="M996 63 L248 78" style="--d: 0ms" />
+        </g>
+      )}
+
+      {scene === "satellites" && (
+        <g>
+          <path class="low" d="M600 306 L0 88 V330 H600 Z M600 306 L1200 88 V330 H600 Z" />
+          <path class="lost" d="M600 306 L0 88 M600 306 L1200 88" />
+          <text class="deg" x="688" y="296">20°</text>
+          <path class="orbit" d="M40 330 A560 290 0 0 1 1160 330" />
+          <path class="ln" d="M150 330 V292 M215 330 V302" />
+          <circle class="solid" cx="150" cy="270" r="26" />
+          <circle class="solid" cx="215" cy="284" r="20" />
+          <path class="solid" d="M960 330 V250 H1090 V330 Z M950 252 L1025 205 L1100 252" />
+          <rect class="ln" x="984" y="272" width="26" height="28" />
+          <line class="pole" x1="600" y1="330" x2="600" y2="306" />
+          <path class="ant" d="M548 304 H652" />
+          <g class="sat" transform="translate(880 79) rotate(-35) scale(1.9) translate(-12 -12)">
+            <rect x="9.5" y="8.5" width="5" height="7" rx="1" /><rect x="2" y="9.5" width="5.5" height="5" rx="0.5" /><rect x="16.5" y="9.5" width="5.5" height="5" rx="0.5" /><path d="M7.5 12H9.5M14.5 12H16.5M12 15.5V18.5" />
+          </g>
+          <path class="sig draw-xr" d="M870 92 L606 298" style="--d: 0ms" />
+        </g>
+      )}
+
+      {scene === "scanning" && (
+        <g>
+          <path class="solid" d="M300 330 V250 H460 V330 Z M290 252 L380 196 L470 252" />
+          <rect class="ln" x="322" y="272" width="26" height="28" />
+          <line class="pole" x1="380" y1="198" x2="380" y2="114" />
+          <path class="ant" d="M352 112 H408" />
+          <path class="ant thin" d="M380 114 L352 150 M380 114 L366 150 M380 114 L394 150 M380 114 L408 150" />
+          <circle class="ln" cx="640" cy="262" r="9" />
+          <path class="ln" d="M640 271 V305 M640 305 L630 330 M640 305 L650 330 M640 280 L628 298 M640 280 L655 286" />
+          <rect class="txr" x="654" y="276" width="7" height="15" rx="1.5" />
+          <path class="ln live" d="M657.5 276 V263" />
+          <path class="ln" d="M770 330 V312 M790 330 V312 M810 330 V312 M930 330 V312 M950 330 V312 M762 318 H958" />
+          <line class="pole" x1="860" y1="330" x2="860" y2="292" />
+          <rect class="solid" x="846" y="268" width="28" height="24" rx="2" />
+          <circle class="tx" cx="860" cy="280" r="3.5" />
+          <path class="solid" d="M975 322 L986 300 L1012 290 L1060 290 L1086 302 L1106 306 V322 Z" />
+          <circle class="solid" cx="1000" cy="324" r="9" />
+          <circle class="solid" cx="1082" cy="324" r="9" />
+          <circle class="tx" cx="1082" cy="324" r="3" />
+          <path class="sig draw-xr" d="M655 262 L392 132" style="--d: 0ms" />
+          <path class="sig draw-xr" d="M852 272 L398 128" style="--d: 160ms" />
+          <path class="sig draw-xr" d="M1078 316 L404 126" style="--d: 320ms" />
+        </g>
+      )}
+
+      <line class="ground" x1="0" y1="330" x2="1200" y2="330" />
+    </svg>
+    {tags.map((t, i) => {
+      const p = at[i];
+      const style = `top:${pct(p.y, 420)};${p.end ? `right:${pct(1200 - p.x, 1200)}` : `left:${pct(p.x, 1200)}`}`;
+      const link = href(t);
+      return link
+        ? <a class={`tag ${p.kind}`} href={link} style={style}><b>{t.title}<Icon name="arrow-right" size={13} /></b><span>{t.sub}</span></a>
+        : <span class={`tag ${p.kind}`} style={style}><b>{t.title}</b><span>{t.sub}</span></span>;
+    })}
+  </div>
+  <ul class:list={["legend", { off: !legend }]}>
+    {tags.map((t, i) => {
+      const link = href(t);
+      return <li class={at[i].kind}>{link ? <a href={link}><b>{t.title}</b></a> : <b>{t.title}</b>}<span>{t.sub}</span></li>;
+    })}
+  </ul>
+  <figcaption>{caption}</figcaption>
+</figure>
+
+<style>
+  .plate-fig { margin: 0; container-type: inline-size; }
+  .plate {
+    position: relative; aspect-ratio: 1200 / 420;
+    border: 1px solid var(--border); border-radius: var(--radius-xl); background: var(--surface); overflow: hidden;
+  }
+  .scene { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .scene :global(*) { vector-effect: non-scaling-stroke; }
+  .hatch-line { stroke: var(--border-strong); stroke-width: 1; }
+  .under { opacity: 0.6; }
+  .ground { stroke: var(--border-strong); stroke-width: 1.5; }
+  .solid { fill: var(--raised); stroke: var(--text-3); stroke-width: 1.5; stroke-linejoin: round; }
+  .ln { fill: none; stroke: var(--text-3); stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+  .ln.live { stroke: var(--live); stroke-width: 2; }
+  .pole { stroke: var(--text-2); stroke-width: 2; }
+  .base { fill: var(--raised); stroke: var(--text-2); stroke-width: 1.5; }
+  .ant { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
+  .ant.thin { stroke-width: 2.5; }
+  .ant.dim { opacity: 0.55; stroke-width: 3; }
+  .tx, .txr { fill: var(--live); }
+  .ghost { fill: none; stroke: var(--text-3); stroke-width: 1; }
+  .sat :global(*) { fill: var(--surface); stroke: var(--pass); stroke-width: 1; stroke-linejoin: round; }
+  .orbit { fill: none; stroke: var(--pass); stroke-width: 2.5; stroke-dasharray: 1 9; stroke-linecap: round; opacity: 0.8; }
+  .sig { fill: none; stroke: var(--live); stroke-width: 1.75; stroke-dasharray: 7 6; stroke-linecap: round; }
+  .lost { fill: none; stroke: var(--text-3); stroke-width: 1.25; stroke-dasharray: 3 6; stroke-linecap: round; }
+  .stop { fill: none; stroke: var(--text-2); stroke-width: 1.75; stroke-linecap: round; }
+  .low { fill: var(--text-3); opacity: 0.07; }
+  .deg { font: 500 13px var(--mono); fill: var(--text-3); }
+
+  /* The authored moment: each signal travels to the antenna, once. */
+  @media (prefers-reduced-motion: no-preference) {
+    .sig { animation: 1300ms cubic-bezier(0.16, 1, 0.3, 1) var(--d, 0ms) both; }
+    .draw-x { animation-name: draw-x; }
+    .draw-xr { animation-name: draw-xr; }
+  }
+  @keyframes draw-x { from { clip-path: inset(-4px 100% -4px -4px); } to { clip-path: inset(-4px -4px -4px -4px); } }
+  @keyframes draw-xr { from { clip-path: inset(-4px -4px -4px 100%); } to { clip-path: inset(-4px -4px -4px -4px); } }
+
+  .tag {
+    position: absolute; display: grid; gap: 1px; padding: 6px 10px; white-space: nowrap;
+    font: 400 12px/1.35 var(--mono); color: var(--text-2); text-decoration: none;
+    background: var(--bg); border: 1px solid var(--border-strong); border-radius: var(--radius);
+  }
+  .tag b { font-weight: 600; color: var(--text); }
+  .tag.antenna b { color: var(--accent); }
+  .tag.sat { border-color: color-mix(in srgb, var(--pass) 55%, var(--border)); }
+  .tag.sat b { color: var(--pass); }
+  .tag.source b { color: var(--live); }
+  .tag.lost { border-style: dashed; }
+  .tag.lost b { color: var(--text-2); }
+  a.tag { transition: border-color var(--fast) var(--ease), background-color var(--fast) var(--ease); }
+  a.tag:hover { background: var(--hover); border-color: var(--text-3); color: var(--text-2); }
+  a.tag b { display: inline-flex; align-items: center; gap: 5px; }
+
+  .legend { display: none; list-style: none; padding: 0; margin-top: var(--s3); }
+  .legend li { display: grid; grid-template-columns: 14px 1fr; column-gap: var(--s3); padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 15px; }
+  .legend li::before { content: ""; grid-row: 1 / 3; width: 10px; height: 10px; margin-top: 7px; border-radius: 50%; background: var(--live); }
+  .legend li.antenna::before { background: var(--accent); }
+  .legend li.sat::before { background: var(--pass); }
+  .legend li.lost::before { background: none; border: 1.5px dashed var(--text-3); }
+  .legend b { font-weight: 600; }
+  .legend span { font: 13px/1.4 var(--mono); color: var(--text-2); }
+  .legend a { text-decoration: none; }
+
+  figcaption { margin-top: var(--s3); font-size: 14px; color: var(--text-3); max-width: 60em; }
+
+  /* Too narrow for the tags in the drawing: they become a list under it. */
+  @container (max-width: 940px) {
+    .tag { display: none; }
+    .legend:not(.off) { display: block; }
+  }
+  /* Phones: the plate runs edge to edge, so the drawing is as large as it can be. */
+  @media (max-width: 520px) {
+    .plate { margin-inline: calc(-1 * clamp(20px, 5vw, 64px)); border-radius: 0; border-inline: 0; }
+  }
+</style>

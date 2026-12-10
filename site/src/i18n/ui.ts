@@ -4,12 +4,22 @@
 // both. Pages ask for t(lang); nothing is written in a component directly.
 // Romanian uses the comma-below letters (ș ț), never the cedilla forms.
 
+import type { GearPageId } from "./gear";
+
 export type Lang = "en" | "ro";
-export type PageId = "home" | "download" | "started" | "guide" | "privacy";
+export type PageId = "home" | "download" | "started" | "guide" | "privacy" | GearPageId;
 
 export const routes: Record<Lang, Record<PageId, string>> = {
-  en: { home: "/", download: "/download/", started: "/download/started/", guide: "/guide/", privacy: "/privacy/" },
-  ro: { home: "/ro/", download: "/ro/descarca/", started: "/ro/descarca/a-inceput/", guide: "/ro/ghid/", privacy: "/ro/confidentialitate/" },
+  en: {
+    home: "/", download: "/download/", started: "/download/started/", guide: "/guide/", privacy: "/privacy/",
+    gear: "/gear/", "gear-fm-airband": "/gear/fm-airband/", "gear-aircraft": "/gear/aircraft/",
+    "gear-satellites": "/gear/satellites/", "gear-scanning": "/gear/nearby-signals/",
+  },
+  ro: {
+    home: "/ro/", download: "/ro/descarca/", started: "/ro/descarca/a-inceput/", guide: "/ro/ghid/", privacy: "/ro/confidentialitate/",
+    gear: "/ro/echipament/", "gear-fm-airband": "/ro/echipament/fm-aviatie/", "gear-aircraft": "/ro/echipament/avioane/",
+    "gear-satellites": "/ro/echipament/sateliti/", "gear-scanning": "/ro/echipament/semnale-din-jur/",
+  },
 };
 
 const en = {
@@ -17,7 +27,7 @@ const en = {
   skip: "Skip to the content",
   toTop: "Back to top",
   ogAlt: "Zarescope: the radio sky on your Mac, with a satellite pass over the horizon.",
-  nav: { home: "Home", download: "Download", guide: "Guide", github: "GitHub", githubLabel: "Zarescope on GitHub" },
+  nav: { home: "Home", download: "Download", guide: "Guide", gear: "Gear", github: "GitHub", githubLabel: "Zarescope on GitHub" },
   theme: { label: "Theme", toDark: "Switch to the dark theme", toLight: "Switch to the light theme" },
   download: "Download for Mac",
   downloadOnMac: "Get it on your Mac",
@@ -168,7 +178,7 @@ const ro: typeof en = {
   skip: "Sari la conținut",
   toTop: "Înapoi sus",
   ogAlt: "Zarescope: cerul radio pe Mac-ul tău, cu pasajul unui satelit peste orizont.",
-  nav: { home: "Acasă", download: "Descarcă", guide: "Ghid", github: "GitHub", githubLabel: "Zarescope pe GitHub" },
+  nav: { home: "Acasă", download: "Descarcă", guide: "Ghid", gear: "Echipament", github: "GitHub", githubLabel: "Zarescope pe GitHub" },
   theme: { label: "Temă", toDark: "Treci la tema întunecată", toLight: "Treci la tema luminoasă" },
   download: "Descarcă pentru Mac",
   downloadOnMac: "Ia-l pe Mac-ul tău",

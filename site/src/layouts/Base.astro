@@ -37,6 +37,7 @@ const alternates = (["en", "ro"] as Lang[]).flatMap((l) => (pathIn(l) ? [{ l, hr
 const otherHref = pathIn(other) ?? routes[other].home;
 const nav = [
   { id: "guide", href: r.guide, label: s.nav.guide },
+  { id: "gear", href: r.gear, label: s.nav.gear },
   { id: "download", href: r.download, label: s.nav.download },
 ] as const;
 const ogImage = new URL(`/og-${lang}.png`, site).href;
@@ -92,7 +93,7 @@ const ogImage = new URL(`/og-${lang}.png`, site).href;
       <nav aria-label={lang === "ro" ? "Principal" : "Main"}>
         <ul>
           {nav.map((n) => (
-            <li><a href={n.href} aria-current={n.id === page || (n.id === "download" && page === "started") ? "page" : undefined}>{n.label}</a></li>
+            <li><a href={n.href} aria-current={n.id === page || (n.id === "download" && page === "started") || (n.id === "gear" && page.startsWith("gear-")) ? "page" : undefined}>{n.label}</a></li>
           ))}
         </ul>
       </nav>
@@ -128,6 +129,7 @@ const ogImage = new URL(`/og-${lang}.png`, site).href;
       <ul class="foot-links">
         <li><a href={r.download}>{s.nav.download}</a></li>
         <li><a href={r.guide}>{s.nav.guide}</a></li>
+        <li><a href={r.gear}>{s.nav.gear}</a></li>
         <li><a href={r.privacy}>{s.footer.privacy}</a></li>
         <li><a href={otherHref} hreflang={other} lang={other}>{s.otherLang}</a></li>
         <li><a class="with-mark" href={repoUrl}><Icon name="github" size={15} />{s.nav.github}</a></li>
@@ -221,7 +223,7 @@ const ogImage = new URL(`/og-${lang}.png`, site).href;
   .foot-brand p { color: var(--text-2); font-size: 15px; margin-top: var(--s3); }
   .foot-brand .faint { color: var(--text-3); margin-top: var(--s2); }
   /* Two columns, filled top to bottom: this site's pages, then GitHub and the mailbox. */
-  .foot-links { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, auto); grid-template-rows: repeat(4, auto); grid-auto-flow: column; gap: var(--s2) var(--s7); align-content: start; }
+  .foot-links { list-style: none; padding: 0; display: grid; grid-template-columns: repeat(2, auto); grid-template-rows: repeat(5, auto); grid-auto-flow: column; gap: var(--s2) var(--s7); align-content: start; }
   .foot-links a { color: var(--text-2); text-decoration: none; font-size: 15px; }
   .foot-links a:hover { color: var(--text); text-decoration: underline; }
   .with-mark { display: inline-flex; align-items: center; gap: 7px; }
