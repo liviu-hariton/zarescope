@@ -7,6 +7,7 @@ cmake-build-*/
 .idea/
 .vscode/
 *.user
+.cache/
 
 # macOS
 .DS_Store
