@@ -486,3 +486,13 @@ Architecture choices and notable trade-offs, newest last. Each entry gives the d
   - It is off by default and on the privacy page: the positions of nearby aircraft reveal roughly where the station is, and they travel unencrypted.
 - **If it has to go.** Delete the switch and the `kRoutesFeed` worker; nothing else depends on it.
 - **Rejected.** HTTPS to adsb.im (its answer asks for HTTP); routes from the sky check's aircraft only (the received ones are the point); caching routes on disk (callsigns get reused, an hour in memory is enough).
+
+## 2026-12-10 — Gear pages on the website
+
+- **Decision.** zarescope.eu gets a Gear section (EN `/gear/`, RO `/ro/echipament/`): a hub with what every antenna shares (the kit, arm lengths, polarisation, placement, cable, amplifiers and filters, outdoor safety) and one page per goal: FM and air traffic, aircraft at 1090 MHz, Meteor-M at 137.9 MHz, nearby signals (PMR446, 433/868 MHz). Each page opens on a cross-section drawing of where its signal comes from and where the antenna goes, chosen by the user from three dealt structures. Dimensioned drawings sit inside the text. All words are in `site/src/i18n/gear.ts`; the drawings are inline SVG in the site's colours, so both themes work and nothing loads from elsewhere.
+- **Why.** The app's Discover tab and guide say which antenna helps, but not how to set it up, where to put it and why. Beginners are the audience (PRODUCT.md), and placement does more for them than any purchase.
+- **Content rules.**
+  - Measurements come from RTL-SDR Blog's own guides (the dipole kit, the 137 MHz V-dipole, the V4 page), which the pages link to. The few general figures (quarter wave, radio horizon, cable loss) are rounded and said to be approximate.
+  - Products are named as examples (RTL-SDR Blog, Nooelec, FlightAware), without prices or affiliate links.
+  - Safety notes: the kit isn't for permanent outdoor use, lightning grounding for fixed antennas, the bias tee only into powered devices, and local rules on listening.
+- **Rejected.** One long page (hard to scan for one goal); photos (none of our own, and others' can't be reused); a product comparison table (prices and stock change, and it isn't what beginners need first).

@@ -241,3 +241,12 @@ From top to bottom:
 - **Radar label, routes:** a received aircraft's label gets a third line, the route's IATA codes (`OTP → IST`), only when adsb.im thinks the route fits the position. Grey rings carry their route in the tooltip only. An empty table says "No aircraft received yet." in its first row.
 - **Satellites tab:** a mono/small line above the TLE line. Matches: text/secondary, with when it was checked. A catalog frequency SatNOGS doesn't list as active: the alert icon and warning. The other listed frequencies are in its tooltip.
 - **Settings › Online services:** before Updates. Four checkboxes (space weather, SatNOGS, sky check, flight routes), one per service, each followed by one secondary sentence saying what it sends and whose data it is (the Updates pattern).
+
+## 14. Website gear pages (added 2026-12-10)
+
+zarescope.eu/gear/ (and /ro/echipament/) wears the same tokens as the app. Each page opens on a **cross-section plate**: a 1200 × 420 line drawing of the horizon, a house and where the signal comes from.
+- **Colour roles in the drawings:** the antenna (what the reader sets up) in accent; transmitters, aircraft and signal paths in live; the satellite and its pass in pass, with the pass dotted as on the home page; structures in text-3 over raised; hatched ground below the horizon line in border-strong. A path that doesn't arrive is a faint dotted line ending in a small cross.
+- **Tags:** JetBrains Mono 12 px, title over value, on the page ground with a border-strong hairline. The title takes its role colour; a dashed border means "lost". On the hub the tags are links, with the arrow icon. When the plate is narrower than about 940 px, the tags become a list under it with role-coloured dots. On phones the plate runs edge to edge.
+- **Motion:** the only animation. Each signal path draws once, from the transmitter to the antenna (1.3 s, expo ease-out, staggered). The paths are drawn by default and stay static under reduced motion.
+- **Diagrams in the text** (arm lengths, polarisation, the signal chain, the dipole, the ground plane, the V-dipole, the band ruler) sit on a surface panel with a hairline and a 14 px caption. They use the same roles, with dimension lines in text-2. Their words grow on phones so they stay near 12 px.
+- **Values in the text** (lengths, dB) are set in mono, without a chip; grouped numbers use a no-break space.
