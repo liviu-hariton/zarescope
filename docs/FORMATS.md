@@ -120,6 +120,34 @@ SatDump and most SDR tools read this format as "cu8" / "u8 IQ".
 
 Bands may overlap: a frequency takes the narrowest band that holds it (433.92 MHz is in the 70 cm amateur band, LPD433 and the 433 MHz sensor band; the sensor band wins).
 
+## Channel lists (read)
+
+`resources/channels.json`, copied into the app bundle. The scanner's channel watch offers these lists; each fits in one tuning of the stick, so all its channels are watched at once.
+
+```json
+{
+  "zarescopeChannels": 1,
+  "lists": [
+    { "id": "pmr446", "mode": "nfm", "bandwidthHz": 12500,
+      "series": { "firstHz": 446006250, "spacingHz": 12500, "count": 16, "firstLabel": 1 } },
+    { "id": "marine", "mode": "nfm", "bandwidthHz": 16000,
+      "channels": [ { "label": "16", "frequencyHz": 156800000 },
+                    { "label": "70", "frequencyHz": 156525000, "listen": false } ] }
+  ]
+}
+```
+
+| Key | Type | Meaning |
+|---|---|---|
+| `zarescopeChannels` | integer | format version, currently 1 |
+| `id` | string | unique. The UI looks up the list's name by id in the string table. `found` is reserved (the scanner's own list of what a band sweep found). |
+| `mode` | string | `nfm` or `am` |
+| `bandwidthHz` | number | channel width, within the mode's range (3–25 kHz) |
+| `series` | object | channels at `firstHz + i · spacingHz` for `i` in 0…`count − 1`, labelled from `firstLabel` (default 1) |
+| `channels` | array | instead of `series`: each with `label` (text), `frequencyHz` and optional `listen` (default true; false for data, such as marine channel 70, digital selective calling: measured and counted, never played) |
+
+A list holds 1 to 128 channels within the stick's range. Whether it fits in one tuning depends on the sample rate: at 2.4 MS/s the channels must lie within about 1.9 MHz.
+
 ## Satellite catalog (read)
 
 `resources/sat_catalog.json`, copied into the app bundle. Frequencies live here and never in code.

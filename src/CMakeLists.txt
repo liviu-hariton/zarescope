@@ -25,6 +25,7 @@
 add_library(zarescope_dsp STATIC
     dsp/AudioDemodulator.cpp
     dsp/BandSurvey.cpp
+    dsp/ChannelWatch.cpp
     dsp/ClipMeter.cpp
     dsp/Filters.cpp
     dsp/IqConvert.cpp
@@ -44,6 +45,7 @@ zarescope_set_warnings(zarescope_audio)
 
 add_library(zarescope_device STATIC
     device/BandPlan.cpp
+    device/ChannelLists.cpp
     device/DeviceArbiter.cpp
     device/DeviceIdentity.cpp
     device/FileSource.cpp

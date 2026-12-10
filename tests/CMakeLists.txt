@@ -25,6 +25,7 @@ add_executable(zarescope_tests
     test_receiver.cpp
     test_sat.cpp
     test_scanner.cpp
+    test_channel_watch.cpp
     test_typography.cpp
     test_ui_format.cpp
     test_strings_clock.cpp
@@ -39,6 +40,7 @@ target_compile_definitions(zarescope_tests PRIVATE
     ZARESCOPE_FONTS_DIR="${ZARESCOPE_FONTS_DIR}"
     ZARESCOPE_PRESETS_FILE="${PROJECT_SOURCE_DIR}/resources/presets.json"
     ZARESCOPE_BANDPLAN_FILE="${PROJECT_SOURCE_DIR}/resources/bandplan.json"
+    ZARESCOPE_CHANNELS_FILE="${PROJECT_SOURCE_DIR}/resources/channels.json"
     ZARESCOPE_SAT_CATALOG_FILE="${PROJECT_SOURCE_DIR}/resources/sat_catalog.json"
     ZARESCOPE_HELP_DIR="${PROJECT_SOURCE_DIR}/resources/help"
     ZARESCOPE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")

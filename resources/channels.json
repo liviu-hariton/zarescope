@@ -1,0 +1,44 @@
+{
+  "zarescopeChannels": 1,
+  "lists": [
+    {
+      "id": "pmr446",
+      "mode": "nfm",
+      "bandwidthHz": 12500,
+      "series": { "firstHz": 446006250, "spacingHz": 12500, "count": 16, "firstLabel": 1 }
+    },
+    {
+      "id": "lpd433",
+      "mode": "nfm",
+      "bandwidthHz": 12500,
+      "series": { "firstHz": 433075000, "spacingHz": 25000, "count": 69, "firstLabel": 1 }
+    },
+    {
+      "id": "marine",
+      "mode": "nfm",
+      "bandwidthHz": 16000,
+      "channels": [
+        { "label": "6", "frequencyHz": 156300000 },
+        { "label": "8", "frequencyHz": 156400000 },
+        { "label": "9", "frequencyHz": 156450000 },
+        { "label": "10", "frequencyHz": 156500000 },
+        { "label": "11", "frequencyHz": 156550000 },
+        { "label": "12", "frequencyHz": 156600000 },
+        { "label": "13", "frequencyHz": 156650000 },
+        { "label": "14", "frequencyHz": 156700000 },
+        { "label": "15", "frequencyHz": 156750000 },
+        { "label": "16", "frequencyHz": 156800000 },
+        { "label": "17", "frequencyHz": 156850000 },
+        { "label": "67", "frequencyHz": 156375000 },
+        { "label": "68", "frequencyHz": 156425000 },
+        { "label": "69", "frequencyHz": 156475000 },
+        { "label": "70", "frequencyHz": 156525000, "listen": false },
+        { "label": "71", "frequencyHz": 156575000 },
+        { "label": "72", "frequencyHz": 156625000 },
+        { "label": "73", "frequencyHz": 156675000 },
+        { "label": "74", "frequencyHz": 156725000 },
+        { "label": "77", "frequencyHz": 156875000 }
+      ]
+    }
+  ]
+}
