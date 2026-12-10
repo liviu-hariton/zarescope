@@ -172,7 +172,46 @@ Journal::~Journal() { sqlite3_close(m_db); }
 
 int Journal::schemaVersion() const { return userVersion(m_db); }
 
-bool Journal::add(const JournalEvent& event, std::string& error) {
+bool Journal::add(const JournalEvent& original, std::string& error) {
+    // A counted row: add the stored row's numbers to the event's, and make
+    // the detail from the totals.
+    JournalEvent summed;
+    const JournalEvent* chosen = &original;
+    if (!original.key.empty() && !original.sum.empty()) {
+        summed = original;
+        auto data =
+            nlohmann::json::parse(original.data.empty() ? "{}" : original.data, nullptr, false);
+        if (data.is_discarded() || !data.is_object()) {
+            data = nlohmann::json::object();
+        }
+        Statement lookup(m_db, "SELECT data FROM events WHERE key = ?1");
+        if (!lookup.ok()) {
+            error = sqlite3_errmsg(m_db);
+            return false;
+        }
+        lookup.bind(1, original.key);
+        if (lookup.step() == SQLITE_ROW) {
+            const auto stored = nlohmann::json::parse(lookup.text(0), nullptr, false);
+            for (const std::string& field : original.sum) {
+                if (!stored.is_object() || !stored.contains(field) || !stored[field].is_number()) {
+                    continue;
+                }
+                const nlohmann::json& before = stored[field];
+                const nlohmann::json now = data.contains(field) ? data[field] : nlohmann::json(0);
+                if (before.is_number_integer() && now.is_number_integer()) {
+                    data[field] = before.get<int64_t>() + now.get<int64_t>();
+                } else if (now.is_number()) {
+                    data[field] = before.get<double>() + now.get<double>();
+                }
+            }
+        }
+        summed.data = data.dump();
+        if (original.describe) {
+            summed.detail = original.describe(data);
+        }
+        chosen = &summed;
+    }
+    const JournalEvent& event = *chosen;
     Statement statement(m_db, R"sql(
 INSERT INTO events (time_utc, kind, title, detail, path, data, key)
 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)

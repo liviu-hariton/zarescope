@@ -873,6 +873,9 @@ constexpr std::array<Entry, kStringCount> kStrings{{
      "Când a venit ultimul său mesaj."},
     {StringId::KindDevice, "Device", "Dispozitiv"},
     {StringId::JournalDevices, "Devices", "Dispozitive"},
+    {StringId::JournalChannelDetailOne, "{} · 1 call · {} on air", "{} · 1 apel · {} în emisie"},
+    {StringId::JournalDeviceDetail, "{} · {} messages", "{} · {} mesaje"},
+    {StringId::JournalDeviceDetailOne, "{} · 1 message", "{} · 1 mesaj"},
 }};
 
 constexpr bool rowsMatchIds() {

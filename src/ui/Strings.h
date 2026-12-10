@@ -522,6 +522,9 @@ enum class StringId {
     TipDevicesLastHeard,
     KindDevice,
     JournalDevices,
+    JournalChannelDetailOne,
+    JournalDeviceDetail,
+    JournalDeviceDetailOne,
     Count  // keep last
 };
 

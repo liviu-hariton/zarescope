@@ -587,24 +587,33 @@ void MainWindow::updateWatch() {
         const std::string day =
             std::format("{:%F}", std::chrono::floor<std::chrono::days>(call.start));
         const std::string key = "channel:" + day + ":" + list.id + ":" + channel.label;
-        ChannelTally& tally = m_channelTallies[key];
-        ++tally.calls;
-        tally.airtime += std::chrono::duration_cast<std::chrono::seconds>(call.end - call.start);
+        const auto airtime =
+            std::chrono::duration_cast<std::chrono::seconds>(call.end - call.start);
         store::JournalEvent event;
         event.kind = store::EventKind::Channel;
         event.timeUtc = call.start;
         event.title = list.id == "found" ? formatFrequency(channel.frequencyHz)
                                          : m_ui.trf(StringId::JournalChannelTitle,
                                                     channelListName(m_ui, list.id), channel.label);
-        event.detail =
-            m_ui.trf(StringId::JournalChannelDetail, formatFrequency(channel.frequencyHz),
-                     tally.calls, formatDuration(tally.airtime.count()));
+        // The journal adds this call to the day's (so the counts survive a
+        // restart) and makes the detail from the totals, on its own thread:
+        // the lambda owns copies of what it needs.
         event.data = nlohmann::json{{"list", list.id},
                                     {"channel", channel.label},
                                     {"frequencyHz", channel.frequencyHz},
-                                    {"calls", tally.calls},
-                                    {"airtimeSeconds", tally.airtime.count()}}
+                                    {"calls", 1},
+                                    {"airtimeSeconds", airtime.count()}}
                          .dump();
+        event.sum = {"calls", "airtimeSeconds"};
+        event.describe = [frequency = formatFrequency(channel.frequencyHz),
+                          many = std::string(m_ui.tr(StringId::JournalChannelDetail)),
+                          one = std::string(m_ui.tr(StringId::JournalChannelDetailOne))](
+                             const nlohmann::json& data) {
+            const int64_t calls = data.value("calls", int64_t{1});
+            const std::string onAir = formatDuration(data.value("airtimeSeconds", int64_t{0}));
+            return calls == 1 ? std::vformat(one, std::make_format_args(frequency, onAir))
+                              : std::vformat(many, std::make_format_args(frequency, calls, onAir));
+        };
         event.key = key;
         m_services.journal->add(event);
     }
@@ -659,7 +668,8 @@ void MainWindow::updateDevices() {
             return;
         }
         // One row per device per UTC day: its time is when it was first
-        // heard that day (an update keeps it), its detail the latest readings.
+        // heard that day (an update keeps it), its detail the latest readings
+        // and the day's messages.
         const std::string day =
             std::format("{:%F}", std::chrono::floor<std::chrono::days>(event.time));
         const std::string key = "device:" + day + ":" + event.key;
@@ -673,14 +683,26 @@ void MainWindow::updateDevices() {
         entry.kind = store::EventKind::Device;
         entry.timeUtc = event.time;
         entry.title = event.id.empty() ? event.model : event.model + " " + event.id;
-        entry.detail = readings.empty() ? formatFrequency(view.listeningHz()) : readings;
+        if (readings.empty()) {
+            readings = formatFrequency(view.listeningHz());
+        }
         entry.data = nlohmann::json{{"model", event.model},
                                     {"id", event.id},
                                     {"channel", event.channel},
                                     {"frequencyHz", event.frequencyHz != 0 ? event.frequencyHz
                                                                            : view.listeningHz()},
-                                    {"readings", event.fields}}
+                                    {"readings", event.fields},
+                                    {"messages", 1}}
                          .dump();
+        // As for channels: the journal counts the day's messages.
+        entry.sum = {"messages"};
+        entry.describe = [readings, many = std::string(m_ui.tr(StringId::JournalDeviceDetail)),
+                          one = std::string(m_ui.tr(StringId::JournalDeviceDetailOne))](
+                             const nlohmann::json& data) {
+            const int64_t messages = data.value("messages", int64_t{1});
+            return messages == 1 ? std::vformat(one, std::make_format_args(readings))
+                                 : std::vformat(many, std::make_format_args(readings, messages));
+        };
         entry.key = key;
         m_services.journal->add(entry);
     });

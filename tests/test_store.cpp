@@ -199,6 +199,45 @@ TEST_CASE("journal: events are stored, filtered and keyed rows updated in place"
     CHECK(error.empty());
 }
 
+TEST_CASE("journal: counted rows add up, across the journal being reopened") {
+    const TempDir dir;
+    std::string error;
+    // A watched channel's call: one more call and its airtime, and the
+    // detail made from the totals.
+    const auto call = [](store::Clock::duration at, int seconds) {
+        store::JournalEvent e = event(store::EventKind::Channel, "PMR446 · channel 3", at, "first",
+                                      "channel:2027-01-15:pmr446:3");
+        e.data =
+            nlohmann::json{{"list", "pmr446"}, {"calls", 1}, {"airtimeSeconds", seconds}}.dump();
+        e.sum = {"calls", "airtimeSeconds", "missing"};
+        e.describe = [](const nlohmann::json& data) {
+            return std::to_string(data["calls"].get<int>()) + " calls · " +
+                   std::to_string(data["airtimeSeconds"].get<int>()) + " s";
+        };
+        return e;
+    };
+    {
+        auto journal = store::Journal::open(dir.path / "journal.sqlite", error);
+        REQUIRE(journal);
+        REQUIRE(journal->add(call(1min, 12), error));
+        REQUIRE(journal->add(call(2min, 5), error));
+    }
+    // The app restarted: the count carries on.
+    auto journal = store::Journal::open(dir.path / "journal.sqlite", error);
+    REQUIRE(journal);
+    REQUIRE(journal->add(call(30min, 3), error));
+    const auto rows = journal->query({}, error);
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0].detail == "3 calls · 20 s");
+    CHECK(rows[0].timeUtc == kT0 + 1min);  // first heard
+    const auto data = nlohmann::json::parse(rows[0].data);
+    CHECK(data["calls"] == 3);
+    CHECK(data["airtimeSeconds"] == 20);
+    CHECK(data["list"] == "pmr446");
+    CHECK_FALSE(data.contains("missing"));
+    CHECK(error.empty());
+}
+
 TEST_CASE("journal: CSV and JSON exports") {
     auto e = event(store::EventKind::Pass, "Meteor \"N2-4\"", 0min, "a, b");
     e.data = R"({"images":4})";

@@ -126,7 +126,8 @@ add_library(zarescope_store STATIC
     store/Journal.cpp)
 target_include_directories(zarescope_store PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(zarescope_store
-    PRIVATE zarescope_device nlohmann_json::nlohmann_json SQLite3::SQLite3)
+    PUBLIC nlohmann_json::nlohmann_json
+    PRIVATE zarescope_device SQLite3::SQLite3)
 zarescope_set_warnings(zarescope_store)
 
 add_library(zarescope_appcore STATIC

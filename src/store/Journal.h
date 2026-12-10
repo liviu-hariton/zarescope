@@ -11,6 +11,14 @@
 //   recording  an IQ recording the user made (path = the .cu8)
 //   channel    one row per watched channel per day (key
 //              "channel:<day>:<list>:<label>"), with its calls and airtime
+//   device     one row per device rtl_433 decoded per day (key
+//              "device:<day>:<device>"), with its latest readings and
+//              messages
+//
+// Counted rows: a keyed event can name number fields of its data to add to
+// the stored row's (a channel's calls, a device's messages), and rebuild
+// its detail from the totals. The sum happens in the journal, so the counts
+// survive the app restarting during the day.
 //
 // The schema is versioned with SQLite's user_version: open() applies each
 // missing migration in order, in a transaction, and refuses a file made by
@@ -28,7 +36,9 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+
 #include <mutex>
+#include <nlohmann/json_fwd.hpp>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -56,6 +66,11 @@ struct JournalEvent {
     std::string path;    // a file or folder, if the event has one
     std::string data;    // JSON object with the details ("{}" if none)
     std::string key;     // non-empty: one row per key, updated in place
+    // With a key: these number fields of `data` are added to the stored
+    // row's, and `describe`, if set, makes the detail from the summed data.
+    // Run on the journal's thread: `describe` must own what it uses.
+    std::vector<std::string> sum;
+    std::function<std::string(const nlohmann::json& data)> describe;
 };
 
 struct JournalFilter {
@@ -79,7 +94,8 @@ public:
     Journal& operator=(Journal&&) = delete;
 
     // Adds an event, or with a key already present, updates that row's
-    // title, detail, path and data (its time stays the first one).
+    // title, detail, path and data (its time stays the first one; the
+    // event's `sum` fields are added to the row's first).
     bool add(const JournalEvent& event, std::string& error);
     [[nodiscard]] std::vector<JournalEvent> query(const JournalFilter& filter,
                                                   std::string& error) const;

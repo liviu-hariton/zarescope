@@ -270,14 +270,9 @@ private:
     std::string m_pendingDevices;         // services.initialDevices, until it starts
     integrations::Rtl433Status m_rtl433;  // this frame's
     // The channel watch: where it last put the VFO (another value means the
-    // user tuned away), when it started, and each channel's calls today.
+    // user tuned away) and when it started.
     int64_t m_watchVfoHz = 0;
     std::chrono::steady_clock::time_point m_watchStarted;
-    struct ChannelTally {
-        uint32_t calls = 0;
-        std::chrono::seconds airtime{};
-    };
-    std::map<std::string, ChannelTally> m_channelTallies;  // by journal key
     HelpView m_helpView;
     AboutView m_aboutView;
     // The menu bar's language when it was last installed.

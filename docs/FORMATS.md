@@ -337,8 +337,8 @@ CREATE INDEX events_kind_time ON events (kind, time_utc);
 | `images` | satellite | `N PNG` | the products folder | as for the pass | — |
 | `aircraft` | callsign, or ICAO | `ICAO 4B1806` | — | `icao`, `callsign` | `aircraft:<UTC day>:<ICAO>` |
 | `recording` | file name | size | the `.cu8` | — | — |
-| `channel` | `PMR446 · channel 3` (or the frequency, for Found), in the UI's language | frequency, calls and airtime that day | — | `list`, `channel`, `frequencyHz`, `calls`, `airtimeSeconds` | `channel:<UTC day>:<list>:<label>` |
-| `device` | rtl_433's model and the device's id (`Nexus-TH 165`); the row's time is when it was first heard that day | its latest readings (`21.4 °C · 56 % · battery ok`) | — | `model`, `id`, `channel`, `frequencyHz`, `readings` (rtl_433's fields, `-C si` units) | `device:<UTC day>:<model>[/<subtype>][/<channel>][/<id>]` |
+| `channel` | `PMR446 · channel 3` (or the frequency, for Found), in the UI's language | frequency, calls and airtime that day (`446.031 250 MHz · 3 calls · 00:42 on air`) | — | `list`, `channel`, `frequencyHz`, `calls`, `airtimeSeconds` | `channel:<UTC day>:<list>:<label>` |
+| `device` | rtl_433's model and the device's id (`Nexus-TH 165`); the row's time is when it was first heard that day | its latest readings and the messages heard that day (`21.4 °C · 56 % · battery ok · 12 messages`) | — | `model`, `id`, `channel`, `frequencyHz`, `readings` (rtl_433's fields, `-C si` units), `messages` | `device:<UTC day>:<model>[/<subtype>][/<channel>][/<id>]` |
 
 A new kind needs no migration (`kind` is text); an older Zarescope reading a `channel` or `device` row shows it as a pass.
 
