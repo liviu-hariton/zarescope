@@ -24,6 +24,7 @@
 
 add_library(zarescope_dsp STATIC
     dsp/AudioDemodulator.cpp
+    dsp/BandSurvey.cpp
     dsp/ClipMeter.cpp
     dsp/Filters.cpp
     dsp/IqConvert.cpp
@@ -42,6 +43,7 @@ target_link_libraries(zarescope_audio PRIVATE zs_miniaudio)
 zarescope_set_warnings(zarescope_audio)
 
 add_library(zarescope_device STATIC
+    device/BandPlan.cpp
     device/DeviceArbiter.cpp
     device/DeviceIdentity.cpp
     device/FileSource.cpp

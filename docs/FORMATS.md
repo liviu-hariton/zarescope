@@ -95,6 +95,31 @@ SatDump and most SDR tools read this format as "cu8" / "u8 IQ".
 | `sampleRateSps` | integer, optional | sample rate the stick switches to; missing or 0 = keep the current one (ADS-B uses 2000000) |
 | `gain` | string, optional | `max` = the tuner's highest gain while the stick stays on the preset; the previous gain comes back when it leaves (unless the user picked another gain by hand). Missing = keep the current gain. Any other value is refused. |
 
+## Band plan (read)
+
+`resources/bandplan.json`, copied into the app bundle. The scanner uses it to name what it finds, to pick the mode for listening, and to say when a signal can't be listened to.
+
+```json
+{
+  "zarescopeBandPlan": 1,
+  "region": "Europe (CEPT, ITU Region 1)",
+  "bands": [
+    { "id": "pmr446", "startHz": 446000000, "stopHz": 446200000, "kind": "voice", "mode": "nfm" }
+  ]
+}
+```
+
+| Key | Type | Meaning |
+|---|---|---|
+| `zarescopeBandPlan` | integer | format version, currently 1 |
+| `region` | string, optional | where the plan applies; informative |
+| `id` | string | unique. The UI looks up the band's name by id in the string table. |
+| `startHz`, `stopHz` | integer | the band's edges, `0 < startHz < stopHz` |
+| `kind` | string | `voice` (analogue voice: listen with `mode`), `broadcast` (FM radio), `data` (sensors, beacons, satellites, aircraft: seen, not heard), `digital` (digital radio, TV or voice: not decoded) or `encrypted` (mobile phones, TETRA: never decoded) |
+| `mode` | string, optional | `wfm`, `nfm`, `am` or `off` (the default). `digital` and `encrypted` bands always use `off`. |
+
+Bands may overlap: a frequency takes the narrowest band that holds it (433.92 MHz is in the 70 cm amateur band, LPD433 and the 433 MHz sensor band; the sensor band wins).
+
 ## Satellite catalog (read)
 
 `resources/sat_catalog.json`, copied into the app bundle. Frequencies live here and never in code.

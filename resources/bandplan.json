@@ -1,0 +1,31 @@
+{
+  "zarescopeBandPlan": 1,
+  "region": "Europe (CEPT, ITU Region 1)",
+  "bands": [
+    { "id": "cb", "startHz": 26965000, "stopHz": 27405000, "kind": "voice", "mode": "am" },
+    { "id": "amateur-10m", "startHz": 28000000, "stopHz": 29700000, "kind": "voice", "mode": "nfm" },
+    { "id": "amateur-6m", "startHz": 50000000, "stopHz": 52000000, "kind": "voice", "mode": "nfm" },
+    { "id": "fm-broadcast", "startHz": 87500000, "stopHz": 108000000, "kind": "broadcast", "mode": "wfm" },
+    { "id": "air-navigation", "startHz": 108000000, "stopHz": 117975000, "kind": "data", "mode": "am" },
+    { "id": "airband", "startHz": 117975000, "stopHz": 137000000, "kind": "voice", "mode": "am" },
+    { "id": "weather-satellites", "startHz": 137000000, "stopHz": 138000000, "kind": "data", "mode": "off" },
+    { "id": "amateur-2m", "startHz": 144000000, "stopHz": 146000000, "kind": "voice", "mode": "nfm" },
+    { "id": "aprs", "startHz": 144787500, "stopHz": 144812500, "kind": "data", "mode": "nfm" },
+    { "id": "marine", "startHz": 156000000, "stopHz": 162050000, "kind": "voice", "mode": "nfm" },
+    { "id": "ais", "startHz": 161962500, "stopHz": 162037500, "kind": "data", "mode": "nfm" },
+    { "id": "dab", "startHz": 174000000, "stopHz": 240000000, "kind": "digital", "mode": "off" },
+    { "id": "tetra", "startHz": 380000000, "stopHz": 400000000, "kind": "encrypted", "mode": "off" },
+    { "id": "amateur-70cm", "startHz": 430000000, "stopHz": 440000000, "kind": "voice", "mode": "nfm" },
+    { "id": "lpd433", "startHz": 433050000, "stopHz": 434790000, "kind": "voice", "mode": "nfm" },
+    { "id": "sensors-433", "startHz": 433820000, "stopHz": 434020000, "kind": "data", "mode": "off" },
+    { "id": "pmr446", "startHz": 446000000, "stopHz": 446200000, "kind": "voice", "mode": "nfm" },
+    { "id": "dvb-t", "startHz": 470000000, "stopHz": 694000000, "kind": "digital", "mode": "off" },
+    { "id": "mobile-800", "startHz": 791000000, "stopHz": 821000000, "kind": "encrypted", "mode": "off" },
+    { "id": "sensors-868", "startHz": 863000000, "stopHz": 870000000, "kind": "data", "mode": "off" },
+    { "id": "mobile-900", "startHz": 925000000, "stopHz": 960000000, "kind": "encrypted", "mode": "off" },
+    { "id": "adsb", "startHz": 1089000000, "stopHz": 1091000000, "kind": "data", "mode": "off" },
+    { "id": "amateur-23cm", "startHz": 1240000000, "stopHz": 1300000000, "kind": "voice", "mode": "nfm" },
+    { "id": "inmarsat", "startHz": 1525000000, "stopHz": 1559000000, "kind": "data", "mode": "off" },
+    { "id": "gnss", "startHz": 1559000000, "stopHz": 1610000000, "kind": "data", "mode": "off" }
+  ]
+}
