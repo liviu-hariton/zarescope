@@ -148,6 +148,7 @@ add_library(zarescope_ui STATIC
     ui/AboutView.cpp
     ui/AircraftView.cpp
     ui/AppMenuModel.cpp
+    ui/ChannelView.cpp
     ui/Guide.cpp
     ui/HelpView.cpp
     ui/theme/PlotTheme.cpp

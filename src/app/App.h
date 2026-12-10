@@ -43,6 +43,8 @@ struct Options {
     // Start scanning this scanner range at start-up (needs a receiver or
     // --simulate-band): pmr446, 433, 868, airband, marine, vhf, uhf or all.
     std::string scan;
+    // Start watching this channel list at start-up (pmr446, lpd433, marine).
+    std::string watch;
 };
 
 class App {

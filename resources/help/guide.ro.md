@@ -67,13 +67,23 @@ Presetările (săgeata de lângă frecvență sau Receptor › Acordează pe) se
 <!-- id: scanner -->
 ## Scanarea
 
-Tabul Scanare găsește ce emite în jurul tău, pe mai mult decât cei 2,4 MHz pe care stickul îi vede deodată. Alege un interval și apasă Pornește scanarea: receptorul îl parcurge în salturi de 1,8 MHz și o ia de la capăt când ajunge sus. PMR446, 433 MHz și 868 MHz durează o secundă-două pe trecere; Tot (24–1766 MHz), cam un minut.
+Tabul Scanare are două pagini: Benzi găsește ce emite în jurul tău, iar Canale urmărește o listă de canale și îl redă pe cel ocupat.
+
+În pagina Benzi, scanerul se uită pe mai mult decât cei 2,4 MHz pe care stickul îi vede deodată. Alege un interval și apasă Pornește scanarea: receptorul îl parcurge în salturi de 1,8 MHz și o ia de la capăt când ajunge sus. PMR446, 433 MHz și 868 MHz durează o secundă-două pe trecere; Tot (24–1766 MHz), cam un minut.
 
 Graficul arată tot intervalul: linia e ultima trecere, zona umbrită e nivelul maxim văzut în fiecare loc. Stațiile portabile și senzorii emit câteva clipe, așa că nivelul maxim păstrează o emisie pe ecran și după ce s-a încheiat. Banda de sub grafic numește benzile, după un plan european de frecvențe; treci cu mouse-ul peste ea ca să vezi toate numele.
 
 Tabelul arată ce a ieșit deasupra zgomotului, de la cel mai puternic: frecvența, banda, cât de sus a ieșit peste zgomot, de câte ori s-a auzit și când ultima dată. „În emisie” înseamnă că încă emite. Ascultă oprește scanarea, se acordează acolo în modul benzii și deschide spectrul.
 
 Unele semnale nu se pot asculta, iar tabelul spune asta: senzorii și legăturile de date trimit rafale digitale scurte (se văd, nu se aud), radioul și televiziunea digitală nu se decodează, iar telefonia mobilă și TETRA sunt criptate și nu se decodează niciodată. Cât timp scanează, cascada, ascultarea și avioanele stau pe loc; o acordare de mână încheie scanarea, iar Oprește scanarea revine unde erai. O înregistrare nu poate fi scanată: nu poate fi reacordată.
+
+### Urmărirea canalelor
+
+În pagina Canale, alege o listă și apasă Pornește urmărirea: PMR446 (cele 16 canale ale stațiilor portabile fără licență), LPD433 (încă 69, pe 433 MHz) sau Maritim (canalele VHF între nave; 16 e pentru pericol și apel). Stickul le vede pe toate deodată, așa că niciun apel nu se pierde: fiecare pătrat arată nivelul canalului său, iar cel în emisie are marginea verde. Canalul ocupat se aude, cu marginea portocalie, iar afișajul frecvenței îl urmează. Când un apel se termină, canalul e păstrat două secunde, pentru că răspunsul vine de obicei tot pe el; apoi preia următorul canal ocupat.
+
+Dă clic pe un canal ca să asculți doar acel canal (Fixează); încă un clic, și le urmărești din nou pe toate. Clic dreapta pe un canal ca să sari peste el: e numărat în continuare, dar nu se mai aude. Canalul maritim 70 poartă date și nu se aude niciodată. Pe LPD433, canalul 35 împarte 433,92 MHz cu senzorii meteo, ale căror rafale scurte sunt numărate acolo; sari peste el dacă te deranjează.
+
+Pentru banda aeronautică sau orice altceva, parcurge banda în pagina Benzi și apasă Urmărește-le: semnalele de voce găsite, câte încap într-o acordare, devin lista Găsite. Fiecare apel e numărat pe pătratul lui și în jurnal, câte un rând pe canal pe zi. O acordare în altă parte încheie urmărirea.
 
 <!-- id: aircraft -->
 ## Avioanele

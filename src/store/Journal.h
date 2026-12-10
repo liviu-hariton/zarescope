@@ -9,6 +9,8 @@
 //   aircraft   one row per aircraft per day (key "aircraft:<day>:<ICAO>"),
 //              updated as the callsign or last-seen time changes
 //   recording  an IQ recording the user made (path = the .cu8)
+//   channel    one row per watched channel per day (key
+//              "channel:<day>:<list>:<label>"), with its calls and airtime
 //
 // The schema is versioned with SQLite's user_version: open() applies each
 // missing migration in order, in a transaction, and refuses a file made by
@@ -39,9 +41,9 @@ namespace zarescope::store {
 
 using Clock = std::chrono::system_clock;
 
-enum class EventKind { Pass, Images, Aircraft, Recording };
+enum class EventKind { Pass, Images, Aircraft, Recording, Channel };
 
-std::string_view kindName(EventKind kind);  // "pass", "images", "aircraft", "recording"
+std::string_view kindName(EventKind kind);  // "pass", "images", "aircraft", "recording", "channel"
 std::optional<EventKind> parseKind(std::string_view name);
 
 struct JournalEvent {

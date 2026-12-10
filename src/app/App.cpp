@@ -7,6 +7,7 @@
 #include "app/PassAutomation.h"
 #include "app/Settings.h"
 #include "app/UpdateCheck.h"
+#include "device/ChannelLists.h"
 #include "device/Presets.h"
 #include "device/Receiver.h"
 #include "device/SimulatedSource.h"
@@ -452,6 +453,7 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
     services.updates = s.updates.get();
     services.dataFolder = dataRoot;
     services.initialScan = options.scan;
+    services.initialWatch = options.watch;
     services.saveAutoRecord = !options.simulatePassSeconds.has_value();
     services.chooseExportFile = [](const std::string& name) {
         return platform::chooseExportFile(name);
@@ -483,6 +485,11 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
         services.bandPlan = std::move(*plan);
     } else {
         std::fprintf(stderr, "%s\n", error.c_str());  // the scanner still works, unnamed
+    }
+    if (auto lists = device::loadChannelLists(paths.resources / "channels.json", error)) {
+        services.channelLists = std::move(*lists);
+    } else {
+        std::fprintf(stderr, "%s\n", error.c_str());  // the scanner's Bands page still works
     }
     if (auto presets = device::loadPresets(paths.resources / "presets.json", error)) {
         services.presets = std::move(*presets);

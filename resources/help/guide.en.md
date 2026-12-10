@@ -67,13 +67,23 @@ Recordings go to the data folder: Application Support › Zarescope › recordin
 <!-- id: scanner -->
 ## Scanner
 
-The Scanner tab finds what is on the air near you, across more than the 2.4 MHz the stick sees at once. Pick a range and press Start scan: the receiver hops across it, 1.8 MHz at a time, and starts again at the bottom when it reaches the top. PMR446, 433 MHz and 868 MHz take a second or two a sweep; Everything (24 to 1766 MHz) about a minute.
+The Scanner tab has two pages: Bands finds what is on the air near you, and Channels watches a list of channels and plays the busy one.
+
+On the Bands page, the scanner looks across more than the 2.4 MHz the stick sees at once. Pick a range and press Start scan: the receiver hops across it, 1.8 MHz at a time, and starts again at the bottom when it reaches the top. PMR446, 433 MHz and 868 MHz take a second or two a sweep; Everything (24 to 1766 MHz) about a minute.
 
 The plot shows the whole range: the line is the latest sweep, the shaded area the highest level seen in each place. Walkie-talkies and sensors transmit for moments, so the highest level keeps a burst on screen after it ends. The strip under the plot names the bands, from a European band plan; hover over it for every name.
 
 The table lists what stood out above the noise, strongest first: the frequency, the band, how far it rose above the noise, how often it was heard and when last. "On air" means it is still transmitting. Listen stops the scan, tunes there in the band's mode and opens the spectrum.
 
 Some signals can't be listened to, and the table says so: sensors and data links send short digital bursts (seen, not heard), digital radio and TV aren't decoded, and mobile phones and TETRA are encrypted and are never decoded. While it scans, the waterfall, listening and aircraft pause; tuning by hand ends the scan, and Stop scan tunes back to where you were. A recording can't be scanned: it can't be retuned.
+
+### Watching channels
+
+On the Channels page, pick a list and press Start watching: PMR446 (the 16 licence-free walkie-talkie channels), LPD433 (69 more, on 433 MHz) or Marine (the ship-to-ship VHF channels; 16 is for distress and calling). The stick sees them all at once, so no call is missed: each tile shows its channel's level, and the one on air has a green edge. The busy channel plays, with an amber edge, and the frequency display follows it. When a call ends, the channel is kept for two seconds, because the reply usually comes back on it; then the next busy channel takes over.
+
+Click a channel to listen to it only (Hold); click it again to watch them all. Right-click a channel to skip it: it is still counted, but never played. Marine channel 70 carries data and is never played. On LPD433, channel 35 shares 433.92 MHz with weather sensors, whose short bursts are counted there; skip it if they bother you.
+
+For airband or anything else, sweep its band on the Bands page and press Watch these: the voice signals found, as many as fit in one tuning, become the list Found. Each call is counted on its tile and in the journal, one row per channel a day. Tuning elsewhere ends the watch.
 
 <!-- id: aircraft -->
 ## Aircraft

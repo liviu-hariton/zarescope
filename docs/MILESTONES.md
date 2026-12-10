@@ -282,6 +282,6 @@ Started on 2026-12-10, on request. Each service has its own switch in Settings �
 Approved on 2026-12-10. Three parts, in order, each tested on synthetic signals first and then live with the stick. Receive-only: digital or encrypted voice (DMR, TETRA) is labelled, never decoded.
 
 - [x] **Band survey.** The Scanner tab (⌘5) hops across a range (PMR446, 433 MHz, 868 MHz, airband, marine, VHF, UHF, or 24–1766 MHz) and builds one wide spectrum with a peak hold; what stands out is listed and named from a European band plan, and Listen tunes there in the band's mode. `--simulate-band` and `--scan RANGE` run it without a stick. DECISIONS.md, 2026-12-11. Live check with the V4 pending.
-- [ ] **Channel watch.** Channel lists (the 16 PMR446 channels in one tuning, LPD433, marine, airband), per-channel activity, the busy one plays when its squelch opens, the journal logs it.
+- [x] **Channel watch.** The Scanner tab's Channels page watches a list from one tuning, measured from the waterfall's rows: PMR446 (16), LPD433 (69), marine simplex (channel 70, DSC, counted but never played), or Found (the voice signals a sweep found, which covers airband). The busy channel plays, kept 2 s after a call for the reply; Hold and Skip; each call counted on its tile and in the journal (one row per channel a day). `--watch LIST` starts it without clicking. DECISIONS.md, 2026-12-11. Live check with the V4 pending.
 - [ ] **Devices via rtl_433.** Installed separately; fed Zarescope's own samples; a list of devices and their readings.
 

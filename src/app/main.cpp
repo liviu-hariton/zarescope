@@ -13,6 +13,8 @@
 //                        (the scanner without a stick)
 //   --scan RANGE         start scanning RANGE once a receiver runs: pmr446, 433,
 //                        868, airband, marine, vhf, uhf or all
+//   --watch LIST         start watching a channel list once a receiver runs:
+//                        pmr446, lpd433 or marine (resources/channels.json)
 //   --print-menus        print the menu bar (English) and exit
 //   --simulate-pass SECONDS
 //                        a made-up Meteor pass from 20 s after start-up, recorded
@@ -79,6 +81,9 @@ bool parseArguments(int argc, char** argv, zarescope::app::Options& options) {
                 return false;
             }
             options.scan = std::string(range);
+        } else if (arg == "--watch" && i + 1 < argc) {
+            // The lists come from channels.json; an unknown id is ignored then.
+            options.watch = argv[++i];
         } else if (arg == "--simulate-band") {
             options.simulateBand = true;
         } else if (arg == "--print-menus") {

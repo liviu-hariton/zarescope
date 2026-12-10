@@ -76,6 +76,8 @@ struct MainWindowServices {
     std::vector<device::Preset> presets;
     // What frequencies are used for, for the scanner (empty if unreadable).
     device::BandPlan bandPlan;
+    // The scanner's channel lists (empty if unreadable).
+    std::vector<device::ChannelList> channelLists;
     // The station's location, if given on the command line (Settings can
     // change it; saving it arrives with M6).
     std::optional<adsb::LatLon> station;
@@ -87,6 +89,9 @@ struct MainWindowServices {
     // A scanner range to start scanning as soon as a tunable source runs
     // (--scan), or empty.
     std::string initialScan;
+    // A channel list to start watching as soon as a source runs (--watch),
+    // or empty.
+    std::string initialWatch;
     // Automatic pass recording (M5); null without a satellite catalog.
     app::PassAutomation* automation = nullptr;
     // Shows a file or folder in Finder.
@@ -215,6 +220,11 @@ private:
     // and show the spectrum.
     void listenAt(int64_t frequencyHz, dsp::DemodMode mode);
     void drawScannerArea(ImVec2 origin, ImVec2 size);
+    // The channel watch: tune so the list fits, follow the busy channel with
+    // the VFO, open the squelch only while it is on air, log the calls.
+    void startWatch(const device::ChannelList& list);
+    void stopWatch();
+    void updateWatch();
     [[nodiscard]] Vfo vfo() const;
 
     UiKit m_ui;
@@ -243,7 +253,17 @@ private:
     bool m_trackedDone = false;
     DiscoveryView m_discoveryView;
     ScannerView m_scannerView;
-    std::string m_pendingScan;  // services.initialScan, until it starts
+    std::string m_pendingScan;   // services.initialScan, until it starts
+    std::string m_pendingWatch;  // services.initialWatch, until it starts
+    // The channel watch: where it last put the VFO (another value means the
+    // user tuned away), when it started, and each channel's calls today.
+    int64_t m_watchVfoHz = 0;
+    std::chrono::steady_clock::time_point m_watchStarted;
+    struct ChannelTally {
+        uint32_t calls = 0;
+        std::chrono::seconds airtime{};
+    };
+    std::map<std::string, ChannelTally> m_channelTallies;  // by journal key
     HelpView m_helpView;
     AboutView m_aboutView;
     // The menu bar's language when it was last installed.

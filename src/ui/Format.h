@@ -35,6 +35,10 @@ std::vector<FrequencyGlyph> frequencyGlyphs(int64_t frequencyHz);
 // "137.900 000 MHz".
 std::string formatFrequency(int64_t frequencyHz);
 
+// A channel's frequency, short: MHz, the zeros after the kHz dropped:
+// "446.006 25", "433.075".
+std::string formatShortFrequency(int64_t frequencyHz);
+
 // "04:32" under an hour, "1:02:03" from an hour.
 std::string formatDuration(int64_t seconds);
 

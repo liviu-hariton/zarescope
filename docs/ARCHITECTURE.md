@@ -80,6 +80,7 @@ Dependencies point one way. Nothing outside `src/platform/macos` includes an App
   - **Retunes.** A change of frequency or rate in the blocks resets the analyser and the trace.
   - **Band survey** (the scanner; DECISIONS.md, 2026-12-11). `startSurvey(config)` makes the control thread hop across the range (`dsp::sweepCentres`, every other sweep shifted by half a step) and wait on a 2 ms tick. For each hop the DSP thread drops 3 settling blocks, averages 65 536 samples with its own `SpectrumAnalyzer` and queues a `SurveyStep`; the hop's serial, published with release, tells the two threads which hop is measured. Meanwhile the waterfall, demodulator, ADS-B and recorder are skipped. Tuning by hand ends the survey; `stopSurvey()` tunes back.
 - **BandSurvey** (`src/dsp`). Pure: folds each step's usable middle (75 %, minus the DC bins) into per-bin latest, peak hold and hop floor (20th percentile), and groups bins 10 dB over their floor into signals. Owned by `ScannerView` on the UI thread.
+- **ChannelWatch** (`src/dsp`; DECISIONS.md, 2026-12-11, channel watch). Pure: `watchCentre` picks where to tune so a list fits with the DC spike clear of every channel, `measureChannels` sums each channel's power from a waterfall row, and `ChannelWatch` keeps a floor per channel, decides what is on air (hysteresis), which channel plays (hang, hold, skip, data channels) and counts calls. Owned by `ChannelView`; `MainWindow` feeds it the rows it drains for the waterfall, moves the VFO to `current()`, opens the squelch only while `playing()`, and writes each ended call to the journal. **ChannelLists** (`src/device`) reads `resources/channels.json`.
 - **BandPlan** (`src/device`). The European band plan from `resources/bandplan.json`: names, listening modes, and which bands are data, digital or encrypted (shown, never decoded).
 - **SpectrumAnalyzer.** The pipeline is:
   1. convert cu8 to complex float;
@@ -195,7 +196,7 @@ PassAutomation::update(now, passes)
   - the shared widgets: buttons, status chips, segmented control, banners and a few line icons.
 - **MainWindow** is the fixed layout of DESIGN.md §6.
   - **Top bar:** logo, frequency display (the VFO) with presets, gain, mode, sound, receiver chip, LIVE/REPLAY chip, record button and settings (theme, language).
-  - **Tabs.** Spectrum, Aircraft (`AircraftView`: table and radar), Satellites (`SatelliteView`: next-pass card, pass list, polar plot) and Scanner (`ScannerView`: range, wide spectrum, band strip, signals). They show even without a receiver.
+  - **Tabs.** Spectrum, Aircraft (`AircraftView`: table and radar), Satellites (`SatelliteView`: next-pass card, pass list, polar plot) and Scanner (`ScannerView`, two pages: Bands, the survey's range, wide spectrum, band strip and signals; Channels, `ChannelView`'s list, now playing and channel tiles). They show even without a receiver.
   - **VFO.** The window keeps the VFO, an absolute frequency, and publishes its offset from the centre to the receiver every frame. Leaving the span retunes the stick off centre.
   - **Banner:** recording, or a notice or error.
   - **Body:** the spectrum area, or the empty state.

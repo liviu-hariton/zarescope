@@ -16,9 +16,9 @@ namespace {
 // Body text measure: about 65 characters of 15-px Inter.
 constexpr float kMeasurePx = 520.0F;
 
-constexpr std::array<store::EventKind, 4> kKinds{store::EventKind::Pass, store::EventKind::Images,
-                                                 store::EventKind::Aircraft,
-                                                 store::EventKind::Recording};
+constexpr std::array<store::EventKind, 5> kKinds{
+    store::EventKind::Pass, store::EventKind::Images, store::EventKind::Aircraft,
+    store::EventKind::Recording, store::EventKind::Channel};
 
 StringId kindLabel(store::EventKind kind) {
     switch (kind) {
@@ -26,18 +26,21 @@ StringId kindLabel(store::EventKind kind) {
     case store::EventKind::Images: return StringId::KindImages;
     case store::EventKind::Aircraft: return StringId::KindAircraft;
     case store::EventKind::Recording: return StringId::KindRecording;
+    case store::EventKind::Channel: return StringId::KindChannel;
     }
     return StringId::KindPass;
 }
 
 // Each kind's colour, always next to its name: violet for passes, success
-// for images, live for aircraft, recording for recordings.
+// for images, live for aircraft and channels (heard on the air), recording
+// for recordings.
 std::string_view kindToken(store::EventKind kind) {
     switch (kind) {
     case store::EventKind::Pass: return "pass-imminent";
     case store::EventKind::Images: return "success";
     case store::EventKind::Aircraft: return "live";
     case store::EventKind::Recording: return "recording";
+    case store::EventKind::Channel: return "live";
     }
     return "text/secondary";
 }
@@ -61,14 +64,15 @@ JournalViewActions JournalView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
     const float controlH = ui.size("control");
 
     // Filter bar.
-    const std::array<std::string_view, 5> kinds{
-        ui.tr(StringId::JournalAll), ui.tr(StringId::JournalPasses), ui.tr(StringId::JournalImages),
-        ui.tr(StringId::JournalAircraft), ui.tr(StringId::JournalRecordings)};
+    const std::array<std::string_view, 6> kinds{
+        ui.tr(StringId::JournalAll),        ui.tr(StringId::JournalPasses),
+        ui.tr(StringId::JournalImages),     ui.tr(StringId::JournalAircraft),
+        ui.tr(StringId::JournalRecordings), ui.tr(StringId::JournalChannels)};
     float x = pos.x;
-    if (ui.segmented("journalKind", ImVec2(x, pos.y), kinds.data(), 5, m_kind)) {
+    if (ui.segmented("journalKind", ImVec2(x, pos.y), kinds.data(), 6, m_kind)) {
         actions.filter = filter();
     }
-    x += ui.segmentedWidth(kinds.data(), 5) + ui.spacing("16");
+    x += ui.segmentedWidth(kinds.data(), 6) + ui.spacing("16");
 
     const std::string_view json = ui.tr(StringId::ExportJson);
     const std::string_view csv = ui.tr(StringId::ExportCsv);

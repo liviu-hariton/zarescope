@@ -104,12 +104,17 @@ std::vector<SimulatedTransmitter> SimulatedSource::demoBand() {
     // Air traffic control, AM, on and off.
     band.push_back({118'100'000, 0.04F, 0.0, 800.0, 0.6F, 4.0, 11.0});
     band.push_back({127'830'000, 0.03F, 0.0, 600.0, 0.6F, 3.0, 17.0});
+    band.push_back({118'700'000, 0.03F, 0.0, 700.0, 0.6F, 3.5, 15.0});
     // Two-metre amateur repeater, marine channel 16.
     band.push_back({145'600'000, 0.05F, 2'500.0, 1000.0, 0.0F, 6.0, 20.0});
     band.push_back({156'800'000, 0.03F, 2'500.0, 700.0, 0.0F, 5.0, 25.0});
-    // PMR446 channels 1 and 3: walkie-talkies keying up now and then.
+    // PMR446 channels 1, 3 and 7: walkie-talkies keying up now and then.
     band.push_back({446'006'250, 0.05F, 2'000.0, 900.0, 0.0F, 3.0, 9.0});
     band.push_back({446'031'250, 0.03F, 2'000.0, 500.0, 0.0F, 2.0, 14.0});
+    band.push_back({446'081'250, 0.04F, 2'000.0, 700.0, 0.0F, 4.0, 21.0});
+    // LPD433 channel 12, a cheap handheld; marine channel 6, ship to ship.
+    band.push_back({433'350'000, 0.03F, 2'500.0, 800.0, 0.0F, 2.5, 13.0});
+    band.push_back({156'300'000, 0.03F, 2'500.0, 650.0, 0.0F, 3.0, 19.0});
     // Sensors: a weather station at 433.92 MHz, a meter at 868.3 MHz.
     band.push_back({433'920'000, 0.06F, 0.0, 1000.0, 0.0F, 0.4, 30.0});
     band.push_back({868'300'000, 0.04F, 0.0, 1000.0, 0.0F, 0.3, 16.0});

@@ -45,6 +45,8 @@ constexpr float kIconPx = 16.0F;
 // When the VFO leaves the captured span, the stick retunes so the VFO sits
 // this fraction of the span off centre: away from the RTL-SDR's DC spike.
 constexpr double kOffCentreFraction = 1.0 / 8.0;
+// A squelch no channel reaches: the audio stays shut.
+constexpr float kSquelchClosedDb = 100.0F;
 
 // Click snapping and scroll steps per mode: FM broadcast on a 50/100 kHz
 // raster, narrowband FM on 6.25/12.5 kHz, AM airband on 8.33 kHz channels.
@@ -133,8 +135,9 @@ MainWindow::MainWindow(const theme::DesignTokens& tokens, const Typography& typo
     : m_ui(tokens, typography),
       m_services(std::move(services)),
       m_spectrum(tokens),
-      m_scannerView(&m_services.bandPlan),
-      m_pendingScan(m_services.initialScan) {
+      m_scannerView(&m_services.bandPlan, &m_services.channelLists),
+      m_pendingScan(m_services.initialScan),
+      m_pendingWatch(m_services.initialWatch) {
     m_services.receiver->setTraceSmoothing(m_traceSmoothing);
     m_settings = m_services.settings;
     m_savedSettings = m_settings;
@@ -272,13 +275,35 @@ void MainWindow::pullData() {
     device::Receiver& receiver = *m_services.receiver;
     m_status = receiver.status();
     m_recording = receiver.recording();
-    receiver.drainRows([this](const device::SpectrumRow& row) { m_spectrum.addRow(row); });
+    receiver.drainRows([this](const device::SpectrumRow& row) {
+        m_spectrum.addRow(row);
+        m_scannerView.channels().addRow(row);
+    });
     // --scan: start once a source that can be retuned is running.
     if (!m_pendingScan.empty() && m_status.state == ReceiverState::Running && m_status.tunable) {
         if (const auto config = m_scannerView.selectRange(m_pendingScan)) {
             receiver.startSurvey(*config);
         }
         m_pendingScan.clear();
+    }
+    // --watch: start once a source runs, from the frame after it opened
+    // (opening puts the VFO on the source's centre, which would end it).
+    if (!m_pendingWatch.empty() && m_status.state == ReceiverState::Running &&
+        !m_sourceKey.empty()) {
+        ChannelView& channels = m_scannerView.channels();
+        bool waiting = false;
+        if (channels.selectList(m_pendingWatch)) {
+            m_scannerView.showChannels();
+            if (const auto list = channels.selectedList()) {
+                startWatch(*list);
+            } else {
+                // Found: wait for the sweep (--scan) to find something.
+                waiting = true;
+            }
+        }
+        if (!waiting) {
+            m_pendingWatch.clear();
+        }
     }
     // The scanner's hops, whichever tab is open.
     receiver.drainSurvey([this](const device::SurveyStep& step) { m_scannerView.addStep(step); });
@@ -358,11 +383,17 @@ void MainWindow::pullData() {
         m_sourceKey = key;
         m_vfoHz = m_status.source.centerFrequencyHz;
     }
+    updateWatch();
     // The demodulator listens at the VFO's offset from the centre.
     if (running) {
         m_demod.offsetHz = static_cast<double>(m_vfoHz - m_status.source.centerFrequencyHz);
         // During a pass the stick is on the satellite: nothing to listen to.
         dsp::DemodSettings demod = m_demod;
+        // Watching channels: the audio opens only while the channel played
+        // is on air (the demodulator ramps it, so it doesn't click).
+        if (const dsp::ChannelWatch* watch = m_scannerView.channels().watch()) {
+            demod.squelchDb = watch->playing() ? -200.0F : kSquelchClosedDb;
+        }
         if (!userMayControl()) {
             demod.mode = dsp::DemodMode::Off;
         }
@@ -430,6 +461,7 @@ void MainWindow::applyPreset(const device::Preset& preset) {
 void MainWindow::listenAt(int64_t frequencyHz, dsp::DemodMode mode) {
     device::Receiver& receiver = *m_services.receiver;
     receiver.stopSurvey();
+    stopWatch();
     setMode(mode);
     const int64_t snap = snapFor(mode);
     frequencyHz = (frequencyHz + snap / 2) / snap * snap;
@@ -448,7 +480,14 @@ void MainWindow::drawScannerArea(ImVec2 origin, ImVec2 size) {
     const ScannerActions actions = m_scannerView.draw(m_ui, origin, size, m_status, allowed);
     device::Receiver& receiver = *m_services.receiver;
     if (actions.start && allowed) {
+        stopWatch();
         receiver.startSurvey(*actions.start);
+    }
+    if (actions.channels.start && allowed) {
+        startWatch(*actions.channels.start);
+    }
+    if (actions.channels.stop) {
+        stopWatch();
     }
     if (actions.stop) {
         receiver.stopSurvey();
@@ -458,6 +497,88 @@ void MainWindow::drawScannerArea(ImVec2 origin, ImVec2 size) {
     }
     if (actions.connect) {
         m_openDevices = true;
+    }
+}
+
+void MainWindow::startWatch(const device::ChannelList& list) {
+    if (list.channels.empty() || m_status.state != ReceiverState::Running) {
+        return;
+    }
+    device::Receiver& receiver = *m_services.receiver;
+    receiver.stopSurvey();
+    const auto& source = m_status.source;
+    int64_t centre = source.centerFrequencyHz;
+    if (m_status.tunable) {
+        const auto fitted = dsp::watchCentre(list.channels, list.bandwidthHz, source.sampleRateSps);
+        if (!fitted) {
+            return;
+        }
+        centre = *fitted;
+        receiver.setCenterFrequency(centre);
+    }
+    setMode(list.mode);
+    m_demod.bandwidthHz = list.bandwidthHz;
+    m_scannerView.channels().start(list, centre);
+    // The VFO waits on the first channel until one is busy.
+    m_vfoHz = list.channels.front().frequencyHz;
+    m_watchVfoHz = m_vfoHz;
+    m_watchStarted = std::chrono::steady_clock::now();
+}
+
+void MainWindow::stopWatch() { m_scannerView.channels().stop(); }
+
+void MainWindow::updateWatch() {
+    ChannelView& channels = m_scannerView.channels();
+    dsp::ChannelWatch* watch = channels.watch();
+    if (watch == nullptr) {
+        return;
+    }
+    const device::ChannelList& list = channels.watchedList();
+    // The watch ends when the receiver goes elsewhere: a pass takes it, the
+    // source closes, the user tunes away (the VFO moved, or the centre did
+    // once the retune had time to land) or picks another mode.
+    const bool settled =
+        std::chrono::steady_clock::now() - m_watchStarted > std::chrono::seconds(2);
+    if (!userMayControl() || m_status.state != ReceiverState::Running || m_vfoHz != m_watchVfoHz ||
+        m_demod.mode != list.mode ||
+        (settled && m_status.source.centerFrequencyHz != channels.centreHz())) {
+        stopWatch();
+        return;
+    }
+    // The VFO follows the channel being played.
+    if (const auto current = watch->current()) {
+        m_vfoHz = list.channels[*current].frequencyHz;
+        m_watchVfoHz = m_vfoHz;
+    }
+    // Each call, into the journal: one row per channel per UTC day.
+    for (const dsp::ChannelWatch::Transmission& call : watch->takeEnded()) {
+        if (m_services.journal == nullptr) {
+            continue;
+        }
+        const dsp::WatchChannel& channel = list.channels[call.channel];
+        const std::string day =
+            std::format("{:%F}", std::chrono::floor<std::chrono::days>(call.start));
+        const std::string key = "channel:" + day + ":" + list.id + ":" + channel.label;
+        ChannelTally& tally = m_channelTallies[key];
+        ++tally.calls;
+        tally.airtime += std::chrono::duration_cast<std::chrono::seconds>(call.end - call.start);
+        store::JournalEvent event;
+        event.kind = store::EventKind::Channel;
+        event.timeUtc = call.start;
+        event.title = list.id == "found" ? formatFrequency(channel.frequencyHz)
+                                         : m_ui.trf(StringId::JournalChannelTitle,
+                                                    channelListName(m_ui, list.id), channel.label);
+        event.detail =
+            m_ui.trf(StringId::JournalChannelDetail, formatFrequency(channel.frequencyHz),
+                     tally.calls, formatDuration(tally.airtime.count()));
+        event.data = nlohmann::json{{"list", list.id},
+                                    {"channel", channel.label},
+                                    {"frequencyHz", channel.frequencyHz},
+                                    {"calls", tally.calls},
+                                    {"airtimeSeconds", tally.airtime.count()}}
+                         .dump();
+        event.key = key;
+        m_services.journal->add(event);
     }
 }
 

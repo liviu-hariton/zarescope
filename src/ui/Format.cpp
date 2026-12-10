@@ -62,6 +62,19 @@ std::string formatFrequency(int64_t frequencyHz) {
     return text + " MHz";
 }
 
+std::string formatShortFrequency(int64_t frequencyHz) {
+    const std::string digits = std::format("{:06}", frequencyHz % 1'000'000);
+    size_t keep = digits.size();
+    while (keep > 3 && digits[keep - 1] == '0') {
+        --keep;
+    }
+    std::string text = std::format("{}.{}", frequencyHz / 1'000'000, digits.substr(0, 3));
+    if (keep > 3) {
+        text += " " + digits.substr(3, keep - 3);
+    }
+    return text;
+}
+
 std::string formatDuration(int64_t seconds) {
     seconds = std::max<int64_t>(seconds, 0);
     const int64_t h = seconds / 3600;

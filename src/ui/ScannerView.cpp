@@ -114,7 +114,63 @@ std::string rangeText(int64_t startHz, int64_t stopHz) {
                        static_cast<double>(stopHz) / 1e6);
 }
 
+// A found signal on its mode's channel grid: NFM on 6.25 kHz (PMR446 sits
+// on it), AM on the airband's 8.33 kHz (25 kHz / 3, kept exact: a whole
+// 8333 Hz step would drift by kilohertz at 118 MHz).
+int64_t snapToGrid(int64_t frequencyHz, dsp::DemodMode mode) {
+    const int64_t parts = mode == dsp::DemodMode::Am ? 3 : 4;
+    const auto step = static_cast<double>(25'000) / static_cast<double>(parts);
+    const auto index = std::llround(static_cast<double>(frequencyHz) / step);
+    return index * 25'000 / parts;
+}
+
 }  // namespace
+
+std::optional<device::ChannelList> ScannerView::foundList(uint32_t sampleRateSps) const {
+    std::optional<device::ChannelList> best;
+    for (const dsp::DemodMode mode : {dsp::DemodMode::Nfm, dsp::DemodMode::Am}) {
+        // The voice signals in a band of this mode, on its channel grid.
+        std::vector<int64_t> frequencies;
+        for (const dsp::SurveySignal& signal : m_signals) {
+            const device::Band* band = bandAt(signal.centreHz);
+            if (band == nullptr || band->kind != device::BandKind::Voice || band->mode != mode) {
+                continue;
+            }
+            frequencies.push_back(snapToGrid(signal.centreHz, mode));
+        }
+        std::ranges::sort(frequencies);
+        const auto [last, end] = std::ranges::unique(frequencies);
+        frequencies.erase(last, end);
+        // The window of one tuning that holds the most of them.
+        const double bandwidth = dsp::defaultBandwidthHz(mode);
+        const auto window = static_cast<int64_t>(0.8 * sampleRateSps - 2.0 * bandwidth);
+        size_t bestFirst = 0;
+        size_t bestCount = 0;
+        for (size_t first = 0, stop = 0; first < frequencies.size(); ++first) {
+            stop = std::max(stop, first);
+            while (stop < frequencies.size() && frequencies[stop] - frequencies[first] <= window &&
+                   stop - first < device::kMaxWatchChannels) {
+                ++stop;
+            }
+            if (stop - first > bestCount) {
+                bestFirst = first;
+                bestCount = stop - first;
+            }
+        }
+        if (bestCount == 0 || (best && best->channels.size() >= bestCount)) {
+            continue;
+        }
+        device::ChannelList list{
+            .id = "found", .mode = mode, .bandwidthHz = bandwidth, .channels = {}};
+        for (size_t i = bestFirst; i < bestFirst + bestCount; ++i) {
+            list.channels.push_back({formatShortFrequency(frequencies[i]), frequencies[i], true});
+        }
+        if (dsp::watchCentre(list.channels, list.bandwidthHz, sampleRateSps)) {
+            best = std::move(list);
+        }
+    }
+    return best;
+}
 
 bool scanRangeExists(std::string_view id) {
     return std::any_of(kRanges.begin(), kRanges.end(),
@@ -170,6 +226,9 @@ void ScannerView::refreshSignals(const device::ReceiverStatus& status) {
     if (m_signals.size() > kMaxRows) {
         m_signals.resize(kMaxRows);
     }
+    if (!m_channelView.watching() || m_channelView.watchedList().id != "found") {
+        m_channelView.setFound(foundList(status.source.sampleRateSps));
+    }
     // The level axis: from under the lowest noise floor to over the highest
     // peak, in whole 10 dB, at least 40 dB tall.
     float lowest = 0.0F;
@@ -196,6 +255,21 @@ ScannerActions ScannerView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
     ScannerActions actions;
     ImDrawList& drawList = *ImGui::GetWindowDrawList();
     const float pad = ui.spacing("16");
+    refreshSignals(status);
+
+    // The page switch, at the left of the controls row.
+    const std::array<std::string_view, 2> pages{ui.tr(StringId::ScanPageBands),
+                                                ui.tr(StringId::ScanPageChannels)};
+    const ImVec2 switchAt(pos.x + pad, pos.y + ui.spacing("8"));
+    ui.segmented("##scanPage", switchAt, pages.data(), static_cast<int>(pages.size()), m_page,
+                 ui.tr(StringId::TipScanPage));
+    const float controlsX = switchAt.x +
+                            ui.segmentedWidth(pages.data(), static_cast<int>(pages.size())) +
+                            ui.spacing("24");
+    if (m_page == 1) {
+        actions.channels = m_channelView.draw(ui, pos, size, controlsX, status, allowed);
+        return actions;
+    }
 
     // A recording can't be retuned: say so, and offer a receiver.
     if (!status.tunable) {
@@ -212,11 +286,10 @@ ScannerActions ScannerView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
     }
 
     const bool scanning = status.surveying;
-    refreshSignals(status);
 
     float y = pos.y + ui.spacing("8");
     const float width = size.x - 2.0F * pad;
-    drawControls(ui, ImVec2(pos.x + pad, y), width, status, allowed, actions);
+    drawControls(ui, ImVec2(controlsX, y), pos.x + size.x - pad, status, allowed, actions);
     y += ui.size("control") + ui.spacing("12");
 
     // The status line: the range and the legend on the left; the sweep's
@@ -271,7 +344,7 @@ ScannerActions ScannerView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
     return actions;
 }
 
-void ScannerView::drawControls(UiKit& ui, ImVec2 pos, float width,
+void ScannerView::drawControls(UiKit& ui, ImVec2 pos, float right,
                                const device::ReceiverStatus& status, bool allowed,
                                ScannerActions& actions) {
     const bool scanning = status.surveying;
@@ -293,8 +366,7 @@ void ScannerView::drawControls(UiKit& ui, ImVec2 pos, float width,
         }
     }
 
-    // Right: Clear, then Start or Stop.
-    const float right = pos.x + width;
+    // Right: Watch these, Clear, then Start or Stop.
     const std::string_view startLabel = ui.tr(scanning ? StringId::ScanStop : StringId::ScanStart);
     const Icon startIcon = scanning ? Icon::Stop : Icon::None;
     const float startWidth = ui.buttonWidth(startLabel, startIcon);
@@ -328,6 +400,17 @@ void ScannerView::drawControls(UiKit& ui, ImVec2 pos, float width,
         m_refreshed = {};
     }
     UiKit::tooltip(ui.tr(StringId::TipScanClear));
+    const std::string_view watch = ui.tr(StringId::ScanWatchThese);
+    const ImVec2 watchAt(clearAt.x - ui.spacing("8") - ui.buttonWidth(watch), pos.y);
+    const auto found = foundList(status.source.sampleRateSps);
+    if (ui.button("##scanWatch", watchAt, watch, ButtonKind::Secondary, Icon::None,
+                  allowed && found.has_value())) {
+        m_channelView.setFound(found);
+        m_channelView.selectList("found");
+        m_page = 1;
+        actions.channels.start = found;
+    }
+    UiKit::tooltip(ui.tr(StringId::TipScanWatchThese));
 }
 
 void ScannerView::drawSpectrum(UiKit& ui, ImVec2 pos, ImVec2 size,

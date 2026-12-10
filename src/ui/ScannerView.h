@@ -22,12 +22,18 @@
 //
 // The view owns the dsp::BandSurvey that the receiver's survey steps are
 // folded into; the results stay on screen after the scan stops.
+//
+// The tab has two pages, switched at the left of the controls row: Bands
+// (the survey, above) and Channels (ChannelView, the channel watch). Watch
+// these, on the Bands page, hands the voice signals found to the Channels
+// page as the list Found.
 
 #pragma once
 
 #include "device/BandPlan.h"
 #include "device/Receiver.h"
 #include "dsp/BandSurvey.h"
+#include "ui/ChannelView.h"
 #include "ui/UiKit.h"
 
 #include <chrono>
@@ -48,6 +54,7 @@ struct ScannerActions {
     };
     std::optional<Listen> listen;
     bool connect = false;  // "Connect receiver" (the source can't be retuned)
+    ChannelActions channels;  // the Channels page
 };
 
 // True for a range id selectRange() knows (for the command line).
@@ -55,7 +62,8 @@ bool scanRangeExists(std::string_view id);
 
 class ScannerView {
 public:
-    explicit ScannerView(const device::BandPlan* plan) : m_plan(plan) {}
+    ScannerView(const device::BandPlan* plan, const std::vector<device::ChannelList>* lists)
+        : m_plan(plan), m_channelView(lists) {}
 
     // Folds one measured hop in (every frame, whichever tab is open).
     void addStep(const device::SurveyStep& step);
@@ -75,8 +83,16 @@ public:
     // The range chosen, as a survey config.
     [[nodiscard]] dsp::SurveyConfig selectedConfig() const;
 
+    // The Channels page and its watch.
+    [[nodiscard]] ChannelView& channels() { return m_channelView; }
+    void showChannels() { m_page = 1; }
+
+    // The voice signals found, as a channel list: those of the commonest
+    // mode, as many as fit in one tuning at `sampleRateSps` (nullopt: none).
+    [[nodiscard]] std::optional<device::ChannelList> foundList(uint32_t sampleRateSps) const;
+
 private:
-    void drawControls(UiKit& ui, ImVec2 pos, float width, const device::ReceiverStatus& status,
+    void drawControls(UiKit& ui, ImVec2 pos, float right, const device::ReceiverStatus& status,
                       bool allowed, ScannerActions& actions);
     void drawSpectrum(UiKit& ui, ImVec2 pos, ImVec2 size, const device::ReceiverStatus& status);
     void drawSignals(UiKit& ui, ImVec2 pos, ImVec2 size, bool scanning, ScannerActions& actions);
@@ -84,6 +100,8 @@ private:
     [[nodiscard]] const device::Band* bandAt(int64_t frequencyHz) const;
 
     const device::BandPlan* m_plan;
+    ChannelView m_channelView;
+    int m_page = 0;  // 0 Bands, 1 Channels
     int m_range = 0;
     std::unique_ptr<dsp::BandSurvey> m_survey;
     // The signals and the level range, recomputed a few times a second.

@@ -22,7 +22,7 @@ constexpr std::array<std::string_view, Journal::kSchemaVersion> kMigrations{
 CREATE TABLE events (
     id       INTEGER PRIMARY KEY,
     time_utc TEXT NOT NULL,             -- ISO 8601, UTC, milliseconds: sorts as text
-    kind     TEXT NOT NULL,             -- pass, images, aircraft, recording
+    kind     TEXT NOT NULL,             -- pass, images, aircraft, recording, channel
     title    TEXT NOT NULL,
     detail   TEXT NOT NULL DEFAULT '',
     path     TEXT NOT NULL DEFAULT '',
@@ -112,13 +112,14 @@ std::string_view kindName(EventKind kind) {
         case EventKind::Images: return "images";
         case EventKind::Aircraft: return "aircraft";
         case EventKind::Recording: return "recording";
-    }
+        case EventKind::Channel: return "channel";
+        }
     return "pass";
 }
 
 std::optional<EventKind> parseKind(std::string_view name) {
-    for (const EventKind kind :
-         {EventKind::Pass, EventKind::Images, EventKind::Aircraft, EventKind::Recording}) {
+    for (const EventKind kind : {EventKind::Pass, EventKind::Images, EventKind::Aircraft,
+                                 EventKind::Recording, EventKind::Channel}) {
         if (kindName(kind) == name) {
             return kind;
         }
