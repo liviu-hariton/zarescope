@@ -7,7 +7,12 @@
 //                        (open build/Zarescope.app --args --theme light)
 //   --open FILE.cu8      play this recording at start-up
 //   --station LAT,LON    the station's location (degrees; north and east positive)
-//   --tab NAME           open on discover, spectrum, aircraft, satellites, journal or help
+//   --tab NAME           open on discover, spectrum, aircraft, satellites, scanner,
+//                        journal or help
+//   --simulate-band      start on a simulated receiver with made-up transmitters
+//                        (the scanner without a stick)
+//   --scan RANGE         start scanning RANGE once a receiver runs: pmr446, 433,
+//                        868, airband, marine, vhf, uhf or all
 //   --print-menus        print the menu bar (English) and exit
 //   --simulate-pass SECONDS
 //                        a made-up Meteor pass from 20 s after start-up, recorded
@@ -16,6 +21,7 @@
 
 #include "app/App.h"
 #include "ui/AppMenuModel.h"
+#include "ui/ScannerView.h"
 
 #include <cstdio>
 #include <exception>
@@ -50,9 +56,10 @@ bool parseArguments(int argc, char** argv, zarescope::app::Options& options) {
         } else if (arg == "--tab" && i + 1 < argc) {
             const std::string_view tab = argv[++i];
             if (tab != "discover" && tab != "spectrum" && tab != "aircraft" &&
-                tab != "satellites" && tab != "journal" && tab != "help") {
-                std::fprintf(stderr, "--tab takes discover, spectrum, aircraft, satellites, "
-                                     "journal or help\n");
+                tab != "satellites" && tab != "scanner" && tab != "journal" && tab != "help") {
+                std::fprintf(stderr,
+                             "--tab takes discover, spectrum, aircraft, satellites, "
+                             "scanner, journal or help\n");
                 return false;
             }
             options.tab = std::string(tab);
@@ -63,6 +70,17 @@ bool parseArguments(int argc, char** argv, zarescope::app::Options& options) {
                 return false;
             }
             options.simulatePassSeconds = seconds;
+        } else if (arg == "--scan" && i + 1 < argc) {
+            const std::string_view range = argv[++i];
+            if (!zarescope::ui::scanRangeExists(range)) {
+                std::fprintf(stderr,
+                             "--scan takes pmr446, 433, 868, airband, marine, vhf, "
+                             "uhf or all\n");
+                return false;
+            }
+            options.scan = std::string(range);
+        } else if (arg == "--simulate-band") {
+            options.simulateBand = true;
         } else if (arg == "--print-menus") {
             options.printMenus = true;
         } else if (arg == "--open" && i + 1 < argc) {

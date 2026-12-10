@@ -6,6 +6,7 @@
 #   Contents/Resources/zarescope.tokens.json the design tokens
 #   Contents/Resources/presets.json          presets (resources/presets.json)
 #   Contents/Resources/sat_catalog.json      satellites (resources/sat_catalog.json)
+#   Contents/Resources/bandplan.json         the scanner's band plan (resources/bandplan.json)
 #   Contents/Resources/fonts/                Inter, JetBrains Mono and their licences
 #   Contents/Resources/help/                 the user guide (guide.en.md, guide.ro.md)
 #   Contents/Resources/Zarescope.icns        built from design/brand/app-icon
@@ -26,8 +27,9 @@ set_source_files_properties("${ZARESCOPE_ICNS}" PROPERTIES MACOSX_PACKAGE_LOCATI
 
 set(ZARESCOPE_PRESETS_FILE "${PROJECT_SOURCE_DIR}/resources/presets.json")
 set(ZARESCOPE_CATALOG_FILE "${PROJECT_SOURCE_DIR}/resources/sat_catalog.json")
+set(ZARESCOPE_BANDPLAN_FILE "${PROJECT_SOURCE_DIR}/resources/bandplan.json")
 set_source_files_properties("${ZARESCOPE_TOKENS_FILE}" "${ZARESCOPE_PRESETS_FILE}" "${ZARESCOPE_CATALOG_FILE}"
-    PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
+    "${ZARESCOPE_BANDPLAN_FILE}" PROPERTIES MACOSX_PACKAGE_LOCATION "Resources")
 
 # The user guide, in each language (the Help tab reads it).
 file(GLOB ZARESCOPE_HELP_FILES CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/resources/help/*.md")
@@ -45,6 +47,7 @@ add_executable(Zarescope MACOSX_BUNDLE
     "${ZARESCOPE_TOKENS_FILE}"
     "${ZARESCOPE_PRESETS_FILE}"
     "${ZARESCOPE_CATALOG_FILE}"
+    "${ZARESCOPE_BANDPLAN_FILE}"
     ${ZARESCOPE_FONT_FILES}
     ${ZARESCOPE_HELP_FILES})
 

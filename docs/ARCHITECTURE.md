@@ -68,6 +68,7 @@ Dependencies point one way. Nothing outside `src/platform/macos` includes an App
   - **`FileSource`** plays a recording.
     - **Normal playback:** at the recorded rate, looping, with timestamps continuing from the recording's start.
     - **In tests:** once, as fast as the consumer allows.
+  - **`SimulatedSource`** is a pretend stick with transmitters at absolute frequencies (some keying on and off), for tests and `--simulate-band`. It can be retuned, like a stick (`SampleSource::tunable()` / `tune()`).
 - **Receiver** ties it together.
   - **Control thread.** Runs the command queue. Opening a stick, every USB control call and stopping all happen there.
   - **Tuning coalesces.** Only the newest requested frequency is applied, so scrolling over the frequency never queues dozens of USB retunes.
@@ -77,6 +78,9 @@ Dependencies point one way. Nothing outside `src/platform/macos` includes an App
     - Queues every finished row for the waterfall.
     - Keeps an exponentially smoothed trace for the spectrum line.
   - **Retunes.** A change of frequency or rate in the blocks resets the analyser and the trace.
+  - **Band survey** (the scanner; DECISIONS.md, 2026-12-11). `startSurvey(config)` makes the control thread hop across the range (`dsp::sweepCentres`, every other sweep shifted by half a step) and wait on a 2 ms tick. For each hop the DSP thread drops 3 settling blocks, averages 65 536 samples with its own `SpectrumAnalyzer` and queues a `SurveyStep`; the hop's serial, published with release, tells the two threads which hop is measured. Meanwhile the waterfall, demodulator, ADS-B and recorder are skipped. Tuning by hand ends the survey; `stopSurvey()` tunes back.
+- **BandSurvey** (`src/dsp`). Pure: folds each step's usable middle (75 %, minus the DC bins) into per-bin latest, peak hold and hop floor (20th percentile), and groups bins 10 dB over their floor into signals. Owned by `ScannerView` on the UI thread.
+- **BandPlan** (`src/device`). The European band plan from `resources/bandplan.json`: names, listening modes, and which bands are data, digital or encrypted (shown, never decoded).
 - **SpectrumAnalyzer.** The pipeline is:
   1. convert cu8 to complex float;
   2. apply a 4-term Blackman-Harris window (periodic);
@@ -191,7 +195,7 @@ PassAutomation::update(now, passes)
   - the shared widgets: buttons, status chips, segmented control, banners and a few line icons.
 - **MainWindow** is the fixed layout of DESIGN.md §6.
   - **Top bar:** logo, frequency display (the VFO) with presets, gain, mode, sound, receiver chip, LIVE/REPLAY chip, record button and settings (theme, language).
-  - **Tabs.** Spectrum, Aircraft (`AircraftView`: table and radar) and Satellites (`SatelliteView`: next-pass card, pass list, polar plot). They show even without a receiver.
+  - **Tabs.** Spectrum, Aircraft (`AircraftView`: table and radar), Satellites (`SatelliteView`: next-pass card, pass list, polar plot) and Scanner (`ScannerView`: range, wide spectrum, band strip, signals). They show even without a receiver.
   - **VFO.** The window keeps the VFO, an absolute frequency, and publishes its offset from the centre to the receiver every frame. Leaving the span retunes the stick off centre.
   - **Banner:** recording, or a notice or error.
   - **Body:** the spectrum area, or the empty state.

@@ -130,7 +130,11 @@ void limitPopoverHeight(float top) {
 
 MainWindow::MainWindow(const theme::DesignTokens& tokens, const Typography& typography,
                        MainWindowServices services)
-    : m_ui(tokens, typography), m_services(std::move(services)), m_spectrum(tokens) {
+    : m_ui(tokens, typography),
+      m_services(std::move(services)),
+      m_spectrum(tokens),
+      m_scannerView(&m_services.bandPlan),
+      m_pendingScan(m_services.initialScan) {
     m_services.receiver->setTraceSmoothing(m_traceSmoothing);
     m_settings = m_services.settings;
     m_savedSettings = m_settings;
@@ -142,6 +146,8 @@ MainWindow::MainWindow(const theme::DesignTokens& tokens, const Typography& typo
         m_tab = Tab::Aircraft;
     } else if (m_services.initialTab == "satellites") {
         m_tab = Tab::Satellites;
+    } else if (m_services.initialTab == "scanner") {
+        m_tab = Tab::Scanner;
     } else if (m_services.initialTab == "journal") {
         m_tab = Tab::Journal;
     } else if (m_services.initialTab == "discover") {
@@ -267,6 +273,15 @@ void MainWindow::pullData() {
     m_status = receiver.status();
     m_recording = receiver.recording();
     receiver.drainRows([this](const device::SpectrumRow& row) { m_spectrum.addRow(row); });
+    // --scan: start once a source that can be retuned is running.
+    if (!m_pendingScan.empty() && m_status.state == ReceiverState::Running && m_status.tunable) {
+        if (const auto config = m_scannerView.selectRange(m_pendingScan)) {
+            receiver.startSurvey(*config);
+        }
+        m_pendingScan.clear();
+    }
+    // The scanner's hops, whichever tab is open.
+    receiver.drainSurvey([this](const device::SurveyStep& step) { m_scannerView.addStep(step); });
     if (receiver.latestTrace(m_trace)) {
         m_spectrum.setTrace(m_trace);
     }
@@ -369,7 +384,7 @@ void MainWindow::tuneTo(int64_t frequencyHz) {
     const auto lowest = static_cast<int64_t>(center - half + margin);
     const auto highest = static_cast<int64_t>(center + half - margin);
     frequencyHz = std::clamp(frequencyHz, device::kMinFrequencyHz, device::kMaxFrequencyHz);
-    if (m_status.isDevice) {
+    if (m_status.tunable) {
         if (frequencyHz < lowest || frequencyHz > highest) {
             const auto newCenter = std::clamp(
                 frequencyHz + static_cast<int64_t>(source.sampleRateSps * kOffCentreFraction),
@@ -410,6 +425,40 @@ void MainWindow::applyPreset(const device::Preset& preset) {
         m_demod.bandwidthHz = preset.bandwidthHz;
     }
     tuneTo(preset.frequencyHz);
+}
+
+void MainWindow::listenAt(int64_t frequencyHz, dsp::DemodMode mode) {
+    device::Receiver& receiver = *m_services.receiver;
+    receiver.stopSurvey();
+    setMode(mode);
+    const int64_t snap = snapFor(mode);
+    frequencyHz = (frequencyHz + snap / 2) / snap * snap;
+    // Tune explicitly: the survey's last hop may hold the frequency, but
+    // stopping it tunes back to where the receiver was before.
+    const auto rate = static_cast<double>(m_status.source.sampleRateSps);
+    receiver.setCenterFrequency(
+        std::clamp(frequencyHz + static_cast<int64_t>(rate * kOffCentreFraction),
+                   device::kMinFrequencyHz, device::kMaxFrequencyHz));
+    m_vfoHz = frequencyHz;
+    m_tab = Tab::Spectrum;
+}
+
+void MainWindow::drawScannerArea(ImVec2 origin, ImVec2 size) {
+    const bool allowed = userMayControl() && m_recording.state == RecorderState::Idle;
+    const ScannerActions actions = m_scannerView.draw(m_ui, origin, size, m_status, allowed);
+    device::Receiver& receiver = *m_services.receiver;
+    if (actions.start && allowed) {
+        receiver.startSurvey(*actions.start);
+    }
+    if (actions.stop) {
+        receiver.stopSurvey();
+    }
+    if (actions.listen && userMayControl()) {
+        listenAt(actions.listen->frequencyHz, actions.listen->mode);
+    }
+    if (actions.connect) {
+        m_openDevices = true;
+    }
 }
 
 void MainWindow::draw(ShellState& state) {
@@ -593,6 +642,7 @@ void MainWindow::runCommand(Command command, ShellState& state) {
     case Command::ShowSpectrum: m_tab = Tab::Spectrum; break;
     case Command::ShowAircraft: m_tab = Tab::Aircraft; break;
     case Command::ShowSatellites: m_tab = Tab::Satellites; break;
+    case Command::ShowScanner: m_tab = Tab::Scanner; break;
     case Command::ShowJournal: m_tab = Tab::Journal; break;
     case Command::ShowHelp: m_tab = Tab::Help; break;
     case Command::HelpShortcuts:
@@ -653,6 +703,7 @@ void MainWindow::updateMenuState(const ShellState& state) {
     set(Command::ShowSpectrum, true, m_tab == Tab::Spectrum);
     set(Command::ShowAircraft, true, m_tab == Tab::Aircraft);
     set(Command::ShowSatellites, true, m_tab == Tab::Satellites);
+    set(Command::ShowScanner, true, m_tab == Tab::Scanner);
     set(Command::ShowJournal, true, m_tab == Tab::Journal);
     set(Command::ShowHelp, true, m_tab == Tab::Help);
     set(Command::BiggerText, state.textSize != "larger");
@@ -1141,6 +1192,13 @@ void MainWindow::drawBody() {
         }
         break;
     }
+    case Tab::Scanner:
+        if (running) {
+            drawScannerArea(areaOrigin, areaSize);
+        } else {
+            drawEmptyState(areaOrigin, areaSize);
+        }
+        break;
     case Tab::Spectrum:
         if (running) {
             drawSpectrumArea(areaOrigin, areaSize);
@@ -1209,11 +1267,16 @@ float MainWindow::drawTabs(ImVec2 origin, float width) {
         std::string label;
         StringId tip;
     };
-    const std::array<TabEntry, 6> tabs{{
+    const std::string scannerLabel = m_scannerView.signalCount() == 0
+                                         ? cstr(m_ui.tr(StringId::TabScanner))
+                                         : cstr(m_ui.tr(StringId::TabScanner)) + " · " +
+                                               std::to_string(m_scannerView.signalCount());
+    const std::array<TabEntry, 7> tabs{{
         {Tab::Discover, cstr(m_ui.tr(StringId::TabDiscover)), StringId::TipTabDiscover},
         {Tab::Spectrum, cstr(m_ui.tr(StringId::TabSpectrum)), StringId::TipTabSpectrum},
         {Tab::Aircraft, aircraftLabel, StringId::TipTabAircraft},
         {Tab::Satellites, cstr(m_ui.tr(StringId::TabSatellites)), StringId::TipTabSatellites},
+        {Tab::Scanner, scannerLabel, StringId::TipTabScanner},
         {Tab::Journal, cstr(m_ui.tr(StringId::TabJournal)), StringId::TipTabJournal},
         {Tab::Help, cstr(m_ui.tr(StringId::TabHelp)), StringId::TipTabHelp},
     }};

@@ -9,6 +9,7 @@
 #include "app/UpdateCheck.h"
 #include "device/Presets.h"
 #include "device/Receiver.h"
+#include "device/SimulatedSource.h"
 #include "net/HttpGet.h"
 #include "online/OnlineService.h"
 #include "platform/AppMenu.h"
@@ -450,6 +451,7 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
     services.journal = s.journal.get();
     services.updates = s.updates.get();
     services.dataFolder = dataRoot;
+    services.initialScan = options.scan;
     services.saveAutoRecord = !options.simulatePassSeconds.has_value();
     services.chooseExportFile = [](const std::string& name) {
         return platform::chooseExportFile(name);
@@ -476,6 +478,11 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
     };
     if (options.station) {
         services.station = adsb::LatLon{options.station->first, options.station->second};
+    }
+    if (auto plan = device::loadBandPlan(paths.resources / "bandplan.json", error)) {
+        services.bandPlan = std::move(*plan);
+    } else {
+        std::fprintf(stderr, "%s\n", error.c_str());  // the scanner still works, unnamed
     }
     if (auto presets = device::loadPresets(paths.resources / "presets.json", error)) {
         services.presets = std::move(*presets);
@@ -509,6 +516,9 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
     s.mainWindow.emplace(*s.tokens, *s.typography, std::move(services));
     if (options.recording) {
         s.receiver->openFile(*options.recording);
+    } else if (options.simulateBand) {
+        s.receiver->openSource(
+            std::make_unique<device::SimulatedSource>(device::SimulatedSource::demoBand()));
     }
 
     // Install GLFW callbacks (true): ImGui gets mouse, keyboard and focus.

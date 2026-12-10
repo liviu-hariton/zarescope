@@ -51,6 +51,7 @@ enum class Command : int {
     ShowSpectrum,
     ShowAircraft,
     ShowSatellites,
+    ShowScanner,
     ShowJournal,
     ShowHelp,
     BiggerText,

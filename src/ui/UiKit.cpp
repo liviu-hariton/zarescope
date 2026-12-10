@@ -210,9 +210,9 @@ float UiKit::buttonWidth(std::string_view label, Icon icon) const {
 }
 
 bool UiKit::button(const char* id, ImVec2 pos, std::string_view label, ButtonKind kind, Icon icon,
-                   bool enabled) {
+                   bool enabled, bool compact) {
     ImDrawList& drawList = *ImGui::GetWindowDrawList();
-    const ImVec2 size(buttonWidth(label, icon), this->size("control"));
+    const ImVec2 size(buttonWidth(label, icon), this->size(compact ? "controlCompact" : "control"));
     ImGui::SetCursorScreenPos(pos);
     ImGui::BeginDisabled(!enabled);
     const bool clicked = ImGui::InvisibleButton(id, size);

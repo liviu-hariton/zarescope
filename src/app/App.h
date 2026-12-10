@@ -25,7 +25,8 @@ struct Options {
     std::optional<theme::ThemeVariant> variant;
     // Open this .cu8 recording at start-up.
     std::optional<std::filesystem::path> recording;
-    // The tab to open on: "discover", "spectrum", "aircraft", "satellites" or "journal".
+    // The tab to open on: "discover", "spectrum", "aircraft", "satellites",
+    // "scanner", "journal" or "help".
     std::string tab;
     // The station's location (latitude, longitude in degrees).
     std::optional<std::pair<double, double>> station;
@@ -36,6 +37,12 @@ struct Options {
     std::optional<int> simulatePassSeconds;
     // Print the menu bar's structure and exit (a quick check, no window).
     bool printMenus = false;
+    // Start on a simulated receiver with made-up transmitters (FM radio,
+    // airband, PMR446, 433/868 MHz sensors…): the scanner without a stick.
+    bool simulateBand = false;
+    // Start scanning this scanner range at start-up (needs a receiver or
+    // --simulate-band): pmr446, 433, 868, airband, marine, vhf, uhf or all.
+    std::string scan;
 };
 
 class App {

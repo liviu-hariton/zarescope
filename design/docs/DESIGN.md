@@ -250,3 +250,15 @@ zarescope.eu/gear/ (and /ro/echipament/) wears the same tokens as the app. Each 
 - **Motion:** the only animation. Each signal path draws once, from the transmitter to the antenna (1.3 s, expo ease-out, staggered). The paths are drawn by default and stay static under reduced motion.
 - **Diagrams in the text** (arm lengths, polarisation, the signal chain, the dipole, the ground plane, the V-dipole, the band ruler) sit on a surface panel with a hairline and a 14 px caption. They use the same roles, with dimension lines in text-2. Their words grow on phones so they stay near 12 px.
 - **Values in the text** (lengths, dB) are set in mono, without a chip; grouped numbers use a no-break space.
+
+## 15. Scanner tab (added 2026-12-11)
+
+The band survey (DECISIONS.md, 2026-12-11), between Satellites and Journal (⌘5). An Operate surface built from the existing parts.
+
+- **Controls row (control height):** the range as a segmented control on the left (PMR446 · 433 MHz · 868 MHz · Airband · Marine · VHF · UHF · Everything); Clear (secondary) and Start scan (primary) on the right. While scanning, Start becomes Stop scan (secondary, stop icon). Start is disabled while recording or while a pass holds the receiver, with the reason in its tooltip.
+- **Status line (mono/small):** the range in MHz and the legend in text/secondary on the left; on the right, while scanning, "While it scans, the waterfall, listening and aircraft pause." in secondary and `Sweep 3 · step 12 of 39` in text/primary.
+- **Wide spectrum:** a level gutter and grid as in the Spectrum tab (dBFS labels, border/subtle lines and frame). The highest level seen is an accent/soft fill with a 1-px text/secondary outline (so a one-pixel burst still shows); the latest sweep is the 1.5-px accent line over it. Each pixel column takes the strongest bin under it. Found signals get an 8-px text/secondary tick along the top; the selected one a dashed accent line, as the VFO. The current hop's usable width is the 2-px accent horizon rule along the top edge, moving as the receiver hops. Hover: a border/strong hairline and a tooltip with the frequency, band and both levels; a click picks the nearest signal.
+- **Band strip (compact control height) under it:** bands as bg/raised blocks with a border/strong hairline and radius xs, wide bands under the narrow ones they contain; names in Label, text/secondary, centred where they fit without overlapping.
+- **Signals table (compact rows):** Frequency (mono), Band (body; data, digital or encrypted bands add "· data, not heard" etc. in secondary, explained on hover), Level `+24 dB` and Heard `12×` right-aligned mono, Last heard (a live dot with "on air" in live, or "2 min ago" in secondary), and a compact secondary Listen button where there is something to hear. The selected row uses accent/soft. Empty: one secondary sentence (how to start, or that bursts need time).
+- **Without a tunable source:** a recording shows one centred sentence and Connect receiver.
+- **Captions** are upper-cased with `upperCase()`, which handles the Romanian letters (every table now uses it).

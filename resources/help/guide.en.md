@@ -64,6 +64,17 @@ Record (⇧⌘R) saves the raw signal the stick receives, as IQ samples: a .cu8 
 
 Recordings go to the data folder: Application Support › Zarescope › recordings, unless you chose another folder in Settings. Changing the frequency or the sample rate ends a recording, because a file holds only one of each.
 
+<!-- id: scanner -->
+## Scanner
+
+The Scanner tab finds what is on the air near you, across more than the 2.4 MHz the stick sees at once. Pick a range and press Start scan: the receiver hops across it, 1.8 MHz at a time, and starts again at the bottom when it reaches the top. PMR446, 433 MHz and 868 MHz take a second or two a sweep; Everything (24 to 1766 MHz) about a minute.
+
+The plot shows the whole range: the line is the latest sweep, the shaded area the highest level seen in each place. Walkie-talkies and sensors transmit for moments, so the highest level keeps a burst on screen after it ends. The strip under the plot names the bands, from a European band plan; hover over it for every name.
+
+The table lists what stood out above the noise, strongest first: the frequency, the band, how far it rose above the noise, how often it was heard and when last. "On air" means it is still transmitting. Listen stops the scan, tunes there in the band's mode and opens the spectrum.
+
+Some signals can't be listened to, and the table says so: sensors and data links send short digital bursts (seen, not heard), digital radio and TV aren't decoded, and mobile phones and TETRA are encrypted and are never decoded. While it scans, the waterfall, listening and aircraft pause; tuning by hand ends the scan, and Stop scan tunes back to where you were. A recording can't be scanned: it can't be retuned.
+
 <!-- id: aircraft -->
 ## Aircraft
 
@@ -124,7 +135,7 @@ Settings are saved as you change them.
 | ⇧⌘K | Connect a receiver |
 | ⌘O | Open a recording |
 | ⇧⌘R | Start or stop recording |
-| ⌘1 to ⌘6 | Discover, Spectrum, Aircraft, Satellites, Journal, Help |
+| ⌘1 to ⌘7 | Discover, Spectrum, Aircraft, Satellites, Scanner, Journal, Help |
 | ⌘+ and ⌘- | Bigger or smaller text |
 | ⌘0 | Standard text size |
 | ⌃⌘F | Full screen |

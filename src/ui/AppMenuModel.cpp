@@ -69,20 +69,21 @@ std::vector<MenuSpec> buildMenus(Language language, const std::vector<std::strin
 
     MenuItemSpec fullScreen = role(StringId::MenuFullScreen, "fullScreen", "f");
     fullScreen.control = true;
-    menus.push_back({t(StringId::MenuView),
-                     "",
-                     {command(StringId::TabDiscover, Command::ShowDiscover, "1"),
-                      command(StringId::TabSpectrum, Command::ShowSpectrum, "2"),
-                      command(StringId::TabAircraft, Command::ShowAircraft, "3"),
-                      command(StringId::TabSatellites, Command::ShowSatellites, "4"),
-                      command(StringId::TabJournal, Command::ShowJournal, "5"),
-                      command(StringId::TabHelp, Command::ShowHelp, "6"), separator(),
-                      command(StringId::MenuBiggerText, Command::BiggerText, "+"),
-                      command(StringId::MenuSmallerText, Command::SmallerText, "-"),
-                      command(StringId::MenuActualText, Command::StandardText, "0"), separator(),
-                      command(StringId::MenuDarkTheme, Command::DarkTheme),
-                      command(StringId::MenuLightTheme, Command::LightTheme), separator(),
-                      fullScreen}});
+    menus.push_back(
+        {t(StringId::MenuView),
+         "",
+         {command(StringId::TabDiscover, Command::ShowDiscover, "1"),
+          command(StringId::TabSpectrum, Command::ShowSpectrum, "2"),
+          command(StringId::TabAircraft, Command::ShowAircraft, "3"),
+          command(StringId::TabSatellites, Command::ShowSatellites, "4"),
+          command(StringId::TabScanner, Command::ShowScanner, "5"),
+          command(StringId::TabJournal, Command::ShowJournal, "6"),
+          command(StringId::TabHelp, Command::ShowHelp, "7"), separator(),
+          command(StringId::MenuBiggerText, Command::BiggerText, "+"),
+          command(StringId::MenuSmallerText, Command::SmallerText, "-"),
+          command(StringId::MenuActualText, Command::StandardText, "0"), separator(),
+          command(StringId::MenuDarkTheme, Command::DarkTheme),
+          command(StringId::MenuLightTheme, Command::LightTheme), separator(), fullScreen}});
 
     MenuItemSpec tuneTo;
     tuneTo.title = t(StringId::MenuTuneTo);

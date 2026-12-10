@@ -25,6 +25,7 @@
 #include "app/Settings.h"
 #include "app/UpdateCheck.h"
 #include "decoders/adsb/AircraftStore.h"
+#include "device/BandPlan.h"
 #include "device/PresetGain.h"
 #include "device/Presets.h"
 #include "device/Receiver.h"
@@ -41,6 +42,7 @@
 #include "ui/HelpView.h"
 #include "ui/JournalView.h"
 #include "ui/SatelliteView.h"
+#include "ui/ScannerView.h"
 #include "ui/SpectrumView.h"
 #include "ui/Strings.h"
 #include "ui/UiKit.h"
@@ -72,6 +74,8 @@ struct MainWindowServices {
     std::function<std::optional<std::filesystem::path>()> chooseRecording;
     std::string versionText;
     std::vector<device::Preset> presets;
+    // What frequencies are used for, for the scanner (empty if unreadable).
+    device::BandPlan bandPlan;
     // The station's location, if given on the command line (Settings can
     // change it; saving it arrives with M6).
     std::optional<adsb::LatLon> station;
@@ -79,7 +83,10 @@ struct MainWindowServices {
     // Satellites: TLEs and passes (M4); and a system notification.
     sat::SatelliteService* satellites = nullptr;
     std::function<void(const std::string& title, const std::string& body)> notify;
-    std::string initialTab;  // "spectrum", "aircraft", "satellites" or empty
+    std::string initialTab;  // a tab's name ("spectrum", "scanner"…) or empty
+    // A scanner range to start scanning as soon as a tunable source runs
+    // (--scan), or empty.
+    std::string initialScan;
     // Automatic pass recording (M5); null without a satellite catalog.
     app::PassAutomation* automation = nullptr;
     // Shows a file or folder in Finder.
@@ -204,6 +211,10 @@ private:
     void tuneTo(int64_t frequencyHz);
     void setMode(dsp::DemodMode mode);
     void applyPreset(const device::Preset& preset);
+    // The scanner's Listen: stop the scan, tune to `frequencyHz` in `mode`
+    // and show the spectrum.
+    void listenAt(int64_t frequencyHz, dsp::DemodMode mode);
+    void drawScannerArea(ImVec2 origin, ImVec2 size);
     [[nodiscard]] Vfo vfo() const;
 
     UiKit m_ui;
@@ -231,6 +242,8 @@ private:
     bool m_trackedByUser = false;                      // … started by the user, not a pass
     bool m_trackedDone = false;
     DiscoveryView m_discoveryView;
+    ScannerView m_scannerView;
+    std::string m_pendingScan;  // services.initialScan, until it starts
     HelpView m_helpView;
     AboutView m_aboutView;
     // The menu bar's language when it was last installed.
@@ -238,7 +251,7 @@ private:
     // Edit menu commands reach a text field as key presses: the keys go
     // down on one frame and up on the next, so the field sees a press.
     std::vector<ImGuiKey> m_keysToRelease;
-    enum class Tab { Discover, Spectrum, Aircraft, Satellites, Journal, Help };
+    enum class Tab { Discover, Spectrum, Aircraft, Satellites, Scanner, Journal, Help };
     Tab m_tab = Tab::Spectrum;
     bool m_wasAdsbActive = false;
     // Station location being edited in Settings.

@@ -79,9 +79,10 @@ public:
 
     // --- Widgets --------------------------------------------------------------
     [[nodiscard]] float buttonWidth(std::string_view label, Icon icon = Icon::None) const;
-    // A button of the control height at `pos`. Returns true when clicked.
+    // A button of the control height at `pos` (the compact height for one
+    // inside a table row). Returns true when clicked.
     bool button(const char* id, ImVec2 pos, std::string_view label, ButtonKind kind,
-                Icon icon = Icon::None, bool enabled = true);
+                Icon icon = Icon::None, bool enabled = true, bool compact = false);
     // A square, icon-only button; `tooltip` names it (it has no label).
     bool iconButton(const char* id, ImVec2 pos, Icon icon, std::string_view tooltip,
                     bool active = false);

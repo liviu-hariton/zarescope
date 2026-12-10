@@ -26,27 +26,6 @@ constexpr float kSpectrumHeight = 210.0F;
 // Waterfall time labels: about every 64 points.
 constexpr float kTimeLabelSpacing = 64.0F;
 
-// Tick positions: multiples of `step` within [lo, hi]. Counted with integers
-// and capped, so odd ranges (a huge frequency where `step` is below the
-// floating-point resolution) can never loop forever.
-std::vector<double> axisTicks(double lo, double hi, double step) {
-    constexpr int64_t kMaxTicks = 64;
-    std::vector<double> ticks;
-    if (!std::isfinite(lo) || !std::isfinite(hi) || !std::isfinite(step) || step <= 0.0 ||
-        hi < lo) {
-        return ticks;
-    }
-    const double first = std::ceil(lo / step);
-    const double last = std::floor((hi + 1e-9) / step);
-    if (!std::isfinite(first) || !std::isfinite(last) || last - first > kMaxTicks) {
-        return ticks;
-    }
-    for (auto i = static_cast<int64_t>(first); i <= static_cast<int64_t>(last); ++i) {
-        ticks.push_back(static_cast<double>(i) * step);
-    }
-    return ticks;
-}
-
 }  // namespace
 
 SpectrumView::SpectrumView(const theme::DesignTokens& tokens)

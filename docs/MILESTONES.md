@@ -276,3 +276,12 @@ Started on 2026-12-10, on request. Each service has its own switch in Settings �
 - [x] **Sky check (0.13.0).** Off by default. adsb.lol's aircraft near the station, compared with what is received, as grey rings on the radar.
 - [x] **Flight routes (0.13.0).** Off by default. Routes from adsb.im in the aircraft tooltips and radar labels, over plain HTTP as the service asks. DECISIONS.md, 2026-12-10.
 - [x] **Gear pages on the website.** Antennas and setup for each goal, EN and RO. DECISIONS.md, 2026-12-10.
+
+## v2 — signal scanner (in progress, 2026-12-11)
+
+Approved on 2026-12-10. Three parts, in order, each tested on synthetic signals first and then live with the stick. Receive-only: digital or encrypted voice (DMR, TETRA) is labelled, never decoded.
+
+- [x] **Band survey.** The Scanner tab (⌘5) hops across a range (PMR446, 433 MHz, 868 MHz, airband, marine, VHF, UHF, or 24–1766 MHz) and builds one wide spectrum with a peak hold; what stands out is listed and named from a European band plan, and Listen tunes there in the band's mode. `--simulate-band` and `--scan RANGE` run it without a stick. DECISIONS.md, 2026-12-11. Live check with the V4 pending.
+- [ ] **Channel watch.** Channel lists (the 16 PMR446 channels in one tuning, LPD433, marine, airband), per-channel activity, the busy one plays when its squelch opens, the journal logs it.
+- [ ] **Devices via rtl_433.** Installed separately; fed Zarescope's own samples; a list of devices and their readings.
+

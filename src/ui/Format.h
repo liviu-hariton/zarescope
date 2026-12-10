@@ -55,6 +55,10 @@ std::string formatPercentOfSamples(double fraction);
 // `span`.
 double niceStep(double span, int targetTicks);
 
+// Tick positions: multiples of `step` within [lo, hi] (at most 64; none for
+// a step too small to tell apart).
+std::vector<double> axisTicks(double lo, double hi, double step);
+
 // Decimals needed to tell ticks `step` apart: 0.25 → 2, 0.5 → 1, 2 → 0.
 int decimalsFor(double step);
 

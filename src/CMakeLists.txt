@@ -157,6 +157,7 @@ add_library(zarescope_ui STATIC
     ui/LogoMark.cpp
     ui/MainWindow.cpp
     ui/SatelliteView.cpp
+    ui/ScannerView.cpp
     ui/SpectrumView.cpp
     ui/Strings.cpp
     ui/Typography.cpp

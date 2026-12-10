@@ -64,6 +64,17 @@ Presetările (săgeata de lângă frecvență sau Receptor › Acordează pe) se
 
 Înregistrările merg în dosarul de date: Application Support › Zarescope › recordings, dacă nu ai ales alt dosar în Setări. Schimbarea frecvenței sau a ratei de eșantionare încheie înregistrarea, pentru că un fișier are doar câte una din fiecare.
 
+<!-- id: scanner -->
+## Scanarea
+
+Tabul Scanare găsește ce emite în jurul tău, pe mai mult decât cei 2,4 MHz pe care stickul îi vede deodată. Alege un interval și apasă Pornește scanarea: receptorul îl parcurge în salturi de 1,8 MHz și o ia de la capăt când ajunge sus. PMR446, 433 MHz și 868 MHz durează o secundă-două pe trecere; Tot (24–1766 MHz), cam un minut.
+
+Graficul arată tot intervalul: linia e ultima trecere, zona umbrită e nivelul maxim văzut în fiecare loc. Stațiile portabile și senzorii emit câteva clipe, așa că nivelul maxim păstrează o emisie pe ecran și după ce s-a încheiat. Banda de sub grafic numește benzile, după un plan european de frecvențe; treci cu mouse-ul peste ea ca să vezi toate numele.
+
+Tabelul arată ce a ieșit deasupra zgomotului, de la cel mai puternic: frecvența, banda, cât de sus a ieșit peste zgomot, de câte ori s-a auzit și când ultima dată. „În emisie” înseamnă că încă emite. Ascultă oprește scanarea, se acordează acolo în modul benzii și deschide spectrul.
+
+Unele semnale nu se pot asculta, iar tabelul spune asta: senzorii și legăturile de date trimit rafale digitale scurte (se văd, nu se aud), radioul și televiziunea digitală nu se decodează, iar telefonia mobilă și TETRA sunt criptate și nu se decodează niciodată. Cât timp scanează, cascada, ascultarea și avioanele stau pe loc; o acordare de mână încheie scanarea, iar Oprește scanarea revine unde erai. O înregistrare nu poate fi scanată: nu poate fi reacordată.
+
 <!-- id: aircraft -->
 ## Avioanele
 
@@ -124,7 +135,7 @@ Setările se salvează pe măsură ce le schimbi.
 | ⇧⌘K | Conectează un receptor |
 | ⌘O | Deschide o înregistrare |
 | ⇧⌘R | Începe sau oprește înregistrarea |
-| ⌘1 până la ⌘6 | Descoperă, Spectru, Avioane, Sateliți, Jurnal, Ajutor |
+| ⌘1 până la ⌘7 | Descoperă, Spectru, Avioane, Sateliți, Scanare, Jurnal, Ajutor |
 | ⌘+ și ⌘- | Text mai mare sau mai mic |
 | ⌘0 | Mărimea standard a textului |
 | ⌃⌘F | Ecran complet |
