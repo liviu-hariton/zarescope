@@ -43,12 +43,13 @@ Cocoa, CoreLocation, Foundation, Metal, QuartzCore, UniformTypeIdentifiers and U
 
 ## Online data sources (not linked)
 
-Asked over HTTPS by `src/online/OnlineService` with the app's User-Agent; each has its own switch in Settings › Online services. Checked 2026-12-10.
+Asked over HTTPS (adsb.im: HTTP, as it asks) by `src/online/OnlineService` with the app's User-Agent; each has its own switch in Settings › Online services. Checked 2026-12-10.
 
 | Service | Data licence | What the app asks | Default |
 |---|---|---|---|
 | [NOAA SWPC](https://www.swpc.noaa.gov) | US government data | `noaa-scales.json` and `noaa-planetary-k-index.json`, at most every 30 min | on (sends nothing about the user) |
 | [SatNOGS DB](https://db.satnogs.org) (Libre Space Foundation) | CC BY-SA 4.0 | the transmitters of each catalog satellite, once a day | on (sends only NORAD ids) |
+| [adsb.im](https://adsb.im) | not published (non-commercial use, per its API messages) | `POST http://adsb.im/api/0/routeset` with the callsigns and positions of the aircraft on screen, at most every 30 s, plain HTTP as it asks | off (sends aircraft positions near the station) |
 | [adsb.lol](https://www.adsb.lol) | ODbL 1.0 | `/v2/point/<lat>/<lon>/100`, every 5 min while the Aircraft tab is open; 500 requests a day per IP without a key | off (sends the station rounded to 0.1°) |
 
 Attribution is shown in the app: next to the data (sky check tooltip, SatNOGS tooltip, Settings) and in About.

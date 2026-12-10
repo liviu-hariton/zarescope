@@ -220,7 +220,8 @@ The baseband recording (in `recordings/`, the usual `.cu8` + sidecar) is deleted
   "latestVersion": "0.11.0",
   "onlineSpaceWeather": true,
   "onlineCatalogCheck": true,
-  "onlineSkyCheck": false
+  "onlineSkyCheck": false,
+  "onlineRoutes": false
 }
 ```
 
@@ -244,6 +245,7 @@ The baseband recording (in `recordings/`, the usual `.cu8` + sidecar) is deleted
 | `onlineSpaceWeather` | fetch NOAA space weather (on by default; sends nothing about the user) |
 | `onlineCatalogCheck` | compare the catalog with SatNOGS DB (on by default; sends only the catalog's NORAD ids) |
 | `onlineSkyCheck` | ask adsb.lol what is flying near the station (off by default; sends the station rounded to 0.1°) |
+| `onlineRoutes` | ask adsb.im for the routes of the aircraft on screen (off by default; sends their callsigns and positions over plain HTTP) |
 
 Unknown keys are ignored; a missing or invalid value keeps its default.
 

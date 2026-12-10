@@ -469,9 +469,20 @@ Architecture choices and notable trade-offs, newest last. Each entry gives the d
   - **Attribution** next to the data and in About (ODbL, CC BY-SA 4.0).
 - **Why.** The second live ADS-B attempt ended in "is nothing flying, or is it my antenna?", answered only by opening Flightradar24. The sky check answers it inside the app, and gives every received aircraft a type and registration without bundling an aircraft database. Space weather explains HF days now that the V4 receives HF. The catalog check flags a Meteor frequency change before a pass is wasted.
 - **Rejected.**
-  - Callsign → route (planned as step 3): adsb.lol's `/api/0/routeset` answers 201 with an empty body. adsb.im's works, but its terms aren't published; its error message asks for plain `http://` and a contact in the User-Agent, and `net::httpGet` is HTTPS-only by design. Left out until a documented source exists.
+  - Callsign → route from adsb.lol: its `/api/0/routeset` answers 201 with an empty body. adsb.im's is used instead (next entry).
   - A bundled aircraft database (tar1090-db / Mictronics): no licence found, so it can't be redistributed in a GPL app. The sky check's `r`/`t` fields cover the aircraft that matter.
   - OpenSky Network: needs an account (OAuth) and is research/non-commercial only.
   - Updating the catalog from SatNOGS automatically: see above; the catalog stays the single source of frequencies (CLAUDE.md §5 M4).
   - The sky check on by default: it sends a location, so it waits for the user.
   - One shared worker: SatNOGS took over 30 s to answer during testing and held up the sky check.
+
+## 2026-12-10 — Flight routes from adsb.im, over plain HTTP
+
+- **Decision.** A fourth online service, **Flight routes** (Settings › Online services, off by default). While the Aircraft tab is open, the callsigns and positions of the aircraft on screen (received, and the sky check's) go to `http://adsb.im/api/0/routeset` in one POST, at most every 30 s, at most 50 a batch, each callsign at most once an hour; a failed batch waits 15 minutes. Answers stay in memory. The route shows in the aircraft's tooltip (`Route OTP → IST · Bucharest → Istanbul (adsb.im)`, with a note when adsb.im says it doesn't fit the position) and, when it fits, as a third line of the radar label.
+- **Why.** The user asked for routes, accepting that the service may have to go later. adsb.im is the only free source found that answers (adsb.lol's copy returns nothing), and tar1090 installs use it the same way.
+- **Its conditions, as adsb.im states them in its error messages** (no terms page exists): plain HTTP, a User-Agent with a contact, non-commercial use, batches at least 30 s apart. So:
+  - `net::httpPost` accepts `http://` only when the caller passes `Scheme::AllowHttp`; only this service does. Everything else stays HTTPS-only.
+  - The routes request names the project's public address (`hello@zarescope.eu`) in its User-Agent, never the user's.
+  - It is off by default and on the privacy page: the positions of nearby aircraft reveal roughly where the station is, and they travel unencrypted.
+- **If it has to go.** Delete the switch and the `kRoutesFeed` worker; nothing else depends on it.
+- **Rejected.** HTTPS to adsb.im (its answer asks for HTTP); routes from the sky check's aircraft only (the received ones are the point); caching routes on disk (callsigns get reused, an hour in memory is enough).
