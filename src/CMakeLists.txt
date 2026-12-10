@@ -7,6 +7,8 @@
 #   zarescope_adsb      Mode S / ADS-B decoder   → zarescope_dsp
 #   zarescope_net       small HTTPS downloads    → libcurl (system)
 #   zarescope_sat       catalog, TLE, SGP4, passes, pass scheduler → sgp4, zarescope_net
+#   zarescope_online    space weather, sky check, catalog check → zarescope_adsb,
+#                                                  zarescope_device (timestamps)
 #   zarescope_os        running external programs (POSIX), tool locations
 #   zarescope_integrations  SatDump runner     → zarescope_os
 #   zarescope_store     the journal (SQLite)     → SQLite (system)
@@ -71,6 +73,18 @@ add_library(zarescope_net STATIC
 target_include_directories(zarescope_net PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(zarescope_net PRIVATE CURL::libcurl)
 zarescope_set_warnings(zarescope_net)
+
+# The free online services (space weather, sky check, catalog check): the
+# parsers and the worker. The download itself is handed in (net::httpGet in
+# the app, a fake in the tests).
+add_library(zarescope_online STATIC
+    online/OnlineData.cpp
+    online/OnlineService.cpp)
+target_include_directories(zarescope_online PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(zarescope_online
+    PUBLIC zarescope_adsb
+    PRIVATE zarescope_device nlohmann_json::nlohmann_json)
+zarescope_set_warnings(zarescope_online)
 
 add_library(zarescope_sat STATIC
     sat/Orbit.cpp
@@ -146,7 +160,7 @@ add_library(zarescope_ui STATIC
     ui/UiKit.cpp
     ui/Units.cpp
     ui/WaterfallColors.cpp)
-target_link_libraries(zarescope_ui PUBLIC zarescope_theme zarescope_device zarescope_adsb zarescope_sat zarescope_appcore zarescope_store zs_imgui zs_implot)
+target_link_libraries(zarescope_ui PUBLIC zarescope_theme zarescope_device zarescope_adsb zarescope_sat zarescope_appcore zarescope_store zarescope_online zs_imgui zs_implot)
 zarescope_set_warnings(zarescope_ui)
 
 if(APPLE)

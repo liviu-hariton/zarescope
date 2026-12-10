@@ -55,6 +55,13 @@ struct Settings {
     bool checkUpdates = false;
     std::optional<std::chrono::system_clock::time_point> updateCheckedUtc;
     std::string latestVersion;
+    // Online services (online/OnlineService.h): space weather and the
+    // catalog check send nothing about the user and are on by default; the
+    // sky check sends the station's rounded location and is off until
+    // turned on.
+    bool onlineSpaceWeather = true;
+    bool onlineCatalogCheck = true;
+    bool onlineSkyCheck = false;
     bool operator==(const Settings&) const = default;
 };
 

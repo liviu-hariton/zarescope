@@ -20,6 +20,7 @@ add_executable(zarescope_tests
     test_help_menu.cpp
     test_imgui_theme.cpp
     test_iq_files.cpp
+    test_online.cpp
     test_presets.cpp
     test_receiver.cpp
     test_sat.cpp
@@ -28,7 +29,7 @@ add_executable(zarescope_tests
     test_strings_clock.cpp
     test_updates.cpp)
 target_link_libraries(zarescope_tests PRIVATE zarescope_ui zarescope_device zarescope_adsb zarescope_sat
-    zarescope_appcore zarescope_store zarescope_integrations zarescope_os zarescope_net SQLite3::SQLite3
+    zarescope_appcore zarescope_store zarescope_integrations zarescope_os zarescope_net zarescope_online SQLite3::SQLite3
     doctest::doctest)
 target_compile_definitions(zarescope_tests PRIVATE
     ZARESCOPE_VERSION="${PROJECT_VERSION}"
@@ -37,7 +38,8 @@ target_compile_definitions(zarescope_tests PRIVATE
     ZARESCOPE_FONTS_DIR="${ZARESCOPE_FONTS_DIR}"
     ZARESCOPE_PRESETS_FILE="${PROJECT_SOURCE_DIR}/resources/presets.json"
     ZARESCOPE_SAT_CATALOG_FILE="${PROJECT_SOURCE_DIR}/resources/sat_catalog.json"
-    ZARESCOPE_HELP_DIR="${PROJECT_SOURCE_DIR}/resources/help")
+    ZARESCOPE_HELP_DIR="${PROJECT_SOURCE_DIR}/resources/help"
+    ZARESCOPE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 # The golden pass list for test_sat.cpp, kept as a data file.
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/data/golden_passes.txt" ZARESCOPE_GOLDEN_PASSES)
 string(REPLACE "\n" "\\n" ZARESCOPE_GOLDEN_PASSES_ESCAPED "${ZARESCOPE_GOLDEN_PASSES}")

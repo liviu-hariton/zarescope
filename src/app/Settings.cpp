@@ -110,6 +110,9 @@ Settings parseSettings(std::string_view text, std::string& warning) {
     } else {
         settings.latestVersion.clear();
     }
+    read(json, "onlineSpaceWeather", settings.onlineSpaceWeather, warning);
+    read(json, "onlineCatalogCheck", settings.onlineCatalogCheck, warning);
+    read(json, "onlineSkyCheck", settings.onlineSkyCheck, warning);
     return settings;
 }
 
@@ -139,6 +142,9 @@ std::string settingsToJson(const Settings& settings) {
                                    ? device::formatUtcTimestamp(*settings.updateCheckedUtc)
                                    : std::string{};
     json["latestVersion"] = settings.latestVersion;
+    json["onlineSpaceWeather"] = settings.onlineSpaceWeather;
+    json["onlineCatalogCheck"] = settings.onlineCatalogCheck;
+    json["onlineSkyCheck"] = settings.onlineSkyCheck;
     return json.dump(2) + "\n";
 }
 

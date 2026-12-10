@@ -1,0 +1,6 @@
+{"ac":[
+{"hex":"3c6586","type":"adsb_icao","flight":"DLH4AB  ","r":"D-AIBA","t":"A319","alt_baro":34000,"alt_geom":34500,"gs":452.1,"track":91.2,"lat":50.112,"lon":10.401,"seen_pos":0.4,"seen":0.1,"rssi":-21.3,"dst":15.6,"dir":81.2},
+{"hex":"4ca87c","type":"adsb_icao","flight":"RYR12CD ","r":"EI-DCL","t":"B738","alt_baro":"ground","gs":3.0,"lat":50.033,"lon":8.570,"seen":1.2,"dst":63.1,"dir":268.0},
+{"hex":"~2f1a3b","type":"tisb_trackfile","alt_baro":2500,"lat":49.9,"lon":10.1,"dst":8.0},
+{"hex":"406b2e","type":"mode_s","alt_baro":38000,"seen":3.0}
+],"msg":"No error","now":1797000000000,"total":4,"ctime":1797000000000,"ptime":1}
