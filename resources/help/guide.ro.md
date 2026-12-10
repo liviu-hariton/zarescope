@@ -67,7 +67,7 @@ Presetările (săgeata de lângă frecvență sau Receptor › Acordează pe) se
 <!-- id: scanner -->
 ## Scanarea
 
-Tabul Scanare are două pagini: Benzi găsește ce emite în jurul tău, iar Canale urmărește o listă de canale și îl redă pe cel ocupat.
+Tabul Scanare are trei pagini: Benzi găsește ce emite în jurul tău, Canale urmărește o listă de canale și îl redă pe cel ocupat, iar Dispozitive arată senzorii din jur.
 
 În pagina Benzi, scanerul se uită pe mai mult decât cei 2,4 MHz pe care stickul îi vede deodată. Alege un interval și apasă Pornește scanarea: receptorul îl parcurge în salturi de 1,8 MHz și o ia de la capăt când ajunge sus. PMR446, 433 MHz și 868 MHz durează o secundă-două pe trecere; Tot (24–1766 MHz), cam un minut.
 

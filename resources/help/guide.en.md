@@ -67,7 +67,7 @@ Recordings go to the data folder: Application Support › Zarescope › recordin
 <!-- id: scanner -->
 ## Scanner
 
-The Scanner tab has two pages: Bands finds what is on the air near you, and Channels watches a list of channels and plays the busy one.
+The Scanner tab has three pages: Bands finds what is on the air near you, Channels watches a list of channels and plays the busy one, and Devices lists the sensors around you.
 
 On the Bands page, the scanner looks across more than the 2.4 MHz the stick sees at once. Pick a range and press Start scan: the receiver hops across it, 1.8 MHz at a time, and starts again at the bottom when it reaches the top. PMR446, 433 MHz and 868 MHz take a second or two a sweep; Everything (24 to 1766 MHz) about a minute.
 

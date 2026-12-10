@@ -1,22 +1,28 @@
 # Zarescope
 
-**Listen to the sky.** A desktop app for RTL-SDR reception: live spectrum, aircraft (ADS-B) and Meteor-M weather satellites in one window, with automatic pass recording and a journal of everything received. Free and open source (GPL-3.0-or-later). Site: [zarescope.eu](https://zarescope.eu).
+**Listen to the sky.** A desktop app for RTL-SDR reception: live spectrum, aircraft (ADS-B), Meteor-M weather satellites and a signal scanner in one window, with automatic pass recording and a journal of everything received. Free and open source (GPL-3.0-or-later). Site: [zarescope.eu](https://zarescope.eu).
 
 ## What it does
 
 - **Listen.** Live spectrum and waterfall; wideband FM, narrowband FM and AM, with squelch and presets. Tune by typing, scrolling or clicking; record raw IQ, or play a recording back.
 - **Aircraft.** ADS-B at 1090 MHz, decoded by Zarescope itself, in a table and on a radar around your station.
 - **Weather satellites.** Meteor-M passes predicted 48 hours ahead from CelesTrak's orbits, with a countdown, a polar plot and a notification. Turn on automatic recording and, at each pass, the app tunes the stick, records until the satellite sets and has [SatDump](https://www.satdump.org) turn the recording into images.
-- **Journal.** Every pass, image, aircraft (one row per day) and recording, with search and CSV/JSON export.
+- **Scanner.** Sweep a range wider than the stick sees at once and list what is on the air, named from a European band plan. Watch a list of channels at once (PMR446, LPD433, marine, or the voice signals a sweep found) and hear the busy one. List the sensors around you (weather stations, thermometers, tyre-pressure sensors, meters) with their readings, decoded by [rtl_433](https://github.com/merbanan/rtl_433) from a slice of Zarescope's own samples, so listening carries on. Digital and encrypted signals are labelled, never decoded.
+- **Journal.** Every pass, image, aircraft, watched channel and sensor (one row per day, with the day's counts) and recording, with search and CSV/JSON export.
+- **Online services.** Space weather from NOAA SWPC in the status bar, and a daily check of the satellite frequencies against SatNOGS; both send nothing about you. Two more are off until you turn them on, because they send something: a sky check with adsb.lol (the station's location, rounded to about 10 km) and flight routes from adsb.im (the callsigns and positions of the aircraft on screen). The [privacy page](https://zarescope.eu/privacy/) lists what goes where.
 - **Guidance.** The Discover tab says what to listen to and which antenna helps; the user guide is built in (Help, ⌘?). English and Romanian, dark and light.
 
 ## Status
 
-**Version 0.13.0**: every v1 milestone (M0–M7) is built and tested on synthetic signals, recordings and a simulated satellite pass with the real SatDump. The checks with a live receiver are under way; [docs/MILESTONES.md](docs/MILESTONES.md) has the criterion-by-criterion state.
+**Version 0.13.0** is the latest release: every v1 milestone (M0–M7) is built and tested on synthetic signals, recordings and a simulated satellite pass with the real SatDump, and the online services are in. The scanner is on `main` and comes with the next release.
+
+With a live receiver (an RTL-SDR Blog V4), the spectrum, waterfall and listening (M1, M2) are checked; aircraft (M3), a real Meteor pass (M5), the end-to-end first use (M6) and the scanner are still to be checked live. [docs/MILESTONES.md](docs/MILESTONES.md) has the criterion-by-criterion state.
 
 ## Download
 
-macOS 14 (Sonoma) or later, Apple Silicon: the `.dmg` from the [latest release](https://github.com/liviu-hariton/zarescope/releases/latest), or from [zarescope.eu/download](https://zarescope.eu/download/). The app isn't notarized yet, so macOS asks for confirmation the first time; [docs/RELEASE.md](docs/RELEASE.md#installing-on-another-mac) has the steps. For satellite images, also install SatDump: `brew install --cask satdump`.
+macOS 14 (Sonoma) or later, Apple Silicon: the `.dmg` from the [latest release](https://github.com/liviu-hariton/zarescope/releases/latest), or from [zarescope.eu/download](https://zarescope.eu/download/). The app isn't notarized yet, so macOS asks for confirmation the first time; [docs/RELEASE.md](docs/RELEASE.md#installing-on-another-mac) has the steps.
+
+Two free programs add to it, each installed once and optional: SatDump for satellite images (`brew install --cask satdump`) and rtl_433 for the scanner's sensors (`brew install rtl_433`). Without them, everything else works, and the tab that needs one says how to install it.
 
 Zarescope only receives. It never transmits and never decodes encrypted or private communications.
 
@@ -47,9 +53,15 @@ build/tools/zarescope-synth /tmp/adsb.cu8 30 --adsb --station 44.4268,26.1025
 open build/Zarescope.app --args --open /tmp/adsb.cu8 --station 44.4268,26.1025
 # the next Meteor passes over a station:
 open build/Zarescope.app --args --station 44.4268,26.1025 --tab satellites
+# the scanner, on a simulated band with walkie-talkies and two thermometers:
+open build/Zarescope.app --args --simulate-band --tab scanner --scan uhf
+open build/Zarescope.app --args --simulate-band --tab scanner --watch pmr446
+open build/Zarescope.app --args --simulate-band --tab scanner --devices 433   # needs rtl_433
 ```
 
 For satellite images, install SatDump separately (`brew install --cask satdump`); Zarescope finds it in `/Applications` and runs it after each pass. Without it, everything else works and the Satellites tab says how to install it. To try the whole chain without waiting for a pass: `--open` a 137.9 MHz recording and add `--simulate-pass 60`.
+
+For the scanner's sensors, install rtl_433 (`brew install rtl_433`); Zarescope finds it in Homebrew's folders or on the `PATH` and feeds it samples through a pipe, so it never opens the stick. Some tests run the real rtl_433 when it is installed and are skipped otherwise.
 
 Recordings are saved to `~/Library/Application Support/Zarescope/recordings/` as `.cu8` plus a JSON sidecar ([docs/FORMATS.md](docs/FORMATS.md)).
 
@@ -77,18 +89,21 @@ find src tests -name '*.cpp' -o -name '*.h' -o -name '*.mm' | xargs xcrun clang-
 
 ```
 src/app/            main(), the frame loop, settings, pass automation, update check
-src/device/         sample sources (stick, file), the receiver pipeline, IQ recorder, device arbiter
-src/dsp/            FFT, spectrum analyser, audio chain, lock-free queues
+src/device/         sample sources (stick, file, simulated band), the receiver pipeline, IQ recorder,
+                    band plan, channel lists, device arbiter
+src/dsp/            FFT, spectrum analyser, audio chain, band survey, channel watch, IQ tap, lock-free queues
 src/decoders/adsb/  Mode S / ADS-B: CRC, CPR, demodulator, aircraft store
 src/audio/          sound output (miniaudio)
-src/net/            small HTTPS downloads (orbits, the update check)
+src/net/            small HTTP(S) downloads (orbits, the update check, online services)
+src/online/         online services: space weather, sky check, catalog check, flight routes
 src/sat/            satellite catalog, TLEs, SGP4, pass prediction, pass scheduler
-src/integrations/   SatDump, run as a separate process
+src/integrations/   SatDump and rtl_433, run as separate processes
 src/store/          the journal (SQLite)
 src/ui/             the Dear ImGui screens, menu model, user guide, fonts, strings (EN + RO)
 src/ui/theme/       design tokens → Dear ImGui style
 src/platform/       small interfaces; macos/ holds Metal, the menu bar, notifications, location, paths
-resources/          satellite catalog, presets, user guide (EN + RO), fonts (SIL OFL 1.1)
+resources/          satellite catalog, presets, band plan, channel lists, user guide (EN + RO),
+                    fonts (SIL OFL 1.1)
 design/             the design system: spec, tokens, waterfall LUT, logo, icons
 tests/              doctest unit tests; tests/hardware needs a stick
 tools/              zarescope-synth, packaging, release, website capture and deploy scripts
