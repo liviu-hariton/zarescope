@@ -251,15 +251,17 @@ void ScannerView::refreshSignals(const device::ReceiverStatus& status) {
 }
 
 ScannerActions ScannerView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
-                                 const device::ReceiverStatus& status, bool allowed) {
+                                 const device::ReceiverStatus& status,
+                                 const integrations::Rtl433Status& rtl433, bool allowed) {
     ScannerActions actions;
     ImDrawList& drawList = *ImGui::GetWindowDrawList();
     const float pad = ui.spacing("16");
     refreshSignals(status);
 
     // The page switch, at the left of the controls row.
-    const std::array<std::string_view, 2> pages{ui.tr(StringId::ScanPageBands),
-                                                ui.tr(StringId::ScanPageChannels)};
+    const std::array<std::string_view, 3> pages{ui.tr(StringId::ScanPageBands),
+                                                ui.tr(StringId::ScanPageChannels),
+                                                ui.tr(StringId::ScanPageDevices)};
     const ImVec2 switchAt(pos.x + pad, pos.y + ui.spacing("8"));
     ui.segmented("##scanPage", switchAt, pages.data(), static_cast<int>(pages.size()), m_page,
                  ui.tr(StringId::TipScanPage));
@@ -268,6 +270,10 @@ ScannerActions ScannerView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
                             ui.spacing("24");
     if (m_page == 1) {
         actions.channels = m_channelView.draw(ui, pos, size, controlsX, status, allowed);
+        return actions;
+    }
+    if (m_page == 2) {
+        actions.devices = m_deviceView.draw(ui, pos, size, controlsX, status, rtl433, allowed);
         return actions;
     }
 

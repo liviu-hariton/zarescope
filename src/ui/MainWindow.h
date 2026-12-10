@@ -30,6 +30,7 @@
 #include "device/Presets.h"
 #include "device/Receiver.h"
 #include "dsp/AudioDemodulator.h"
+#include "integrations/Rtl433Runner.h"
 #include "online/OnlineService.h"
 #include "sat/SatelliteService.h"
 #include "store/Journal.h"
@@ -92,6 +93,11 @@ struct MainWindowServices {
     // A channel list to start watching as soon as a source runs (--watch),
     // or empty.
     std::string initialWatch;
+    // The scanner's devices: rtl_433, fed by the receiver's tap (null in
+    // tests); and a frequency to start listening on as soon as a source
+    // runs (--devices: 433 or 868), or empty.
+    integrations::Rtl433Runner* rtl433 = nullptr;
+    std::string initialDevices;
     // Automatic pass recording (M5); null without a satellite catalog.
     app::PassAutomation* automation = nullptr;
     // Shows a file or folder in Finder.
@@ -225,6 +231,12 @@ private:
     void startWatch(const device::ChannelList& list);
     void stopWatch();
     void updateWatch();
+    // The devices: tune so `frequencyHz` lies inside the capture and clear
+    // of the centre, cut the tap's slice there and start rtl_433 on it; each
+    // device into the journal, one row per device per UTC day.
+    void startDevices(int64_t frequencyHz);
+    void stopDevices();
+    void updateDevices();
     [[nodiscard]] Vfo vfo() const;
 
     UiKit m_ui;
@@ -255,6 +267,8 @@ private:
     ScannerView m_scannerView;
     std::string m_pendingScan;   // services.initialScan, until it starts
     std::string m_pendingWatch;  // services.initialWatch, until it starts
+    std::string m_pendingDevices;         // services.initialDevices, until it starts
+    integrations::Rtl433Status m_rtl433;  // this frame's
     // The channel watch: where it last put the VFO (another value means the
     // user tuned away), when it started, and each channel's calls today.
     int64_t m_watchVfoHz = 0;

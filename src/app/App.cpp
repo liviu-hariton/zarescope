@@ -11,6 +11,7 @@
 #include "device/Presets.h"
 #include "device/Receiver.h"
 #include "device/SimulatedSource.h"
+#include "integrations/Rtl433Runner.h"
 #include "net/HttpGet.h"
 #include "online/OnlineService.h"
 #include "platform/AppMenu.h"
@@ -190,6 +191,9 @@ struct App::State {
     // The receive chain. Declared before the window so the window, which
     // refers to it, goes first.
     std::unique_ptr<device::Receiver> receiver;
+    // rtl_433 for the scanner's devices: fed by the receiver, so it goes
+    // before the receiver does.
+    std::unique_ptr<integrations::Rtl433Runner> rtl433;
     std::unique_ptr<sat::SatelliteService> satellites;
     // Pass recording drives the receiver: it goes before the receiver does.
     std::unique_ptr<PassAutomation> automation;
@@ -362,6 +366,14 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
     const std::filesystem::path recordings = dataRoot / "recordings";
     ui::MainWindowServices services;
     services.receiver = s.receiver.get();
+    // The scanner's devices: rtl_433 is looked for on its worker thread.
+    s.rtl433 = std::make_unique<integrations::Rtl433Runner>(
+        platform::rtl433Candidates(),
+        [receiver = s.receiver.get()](const integrations::Rtl433Runner::Sink& sink) {
+            return receiver->drainTap(
+                [&](const device::TapBlock& block) { sink(block.bytes, block.sampleRateSps); });
+        });
+    services.rtl433 = s.rtl433.get();
     services.recordingsFolder = recordings;
     services.chooseRecording = [recordings] { return platform::chooseRecordingToOpen(recordings); };
     services.versionText = ZARESCOPE_VERSION;
@@ -454,6 +466,7 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
     services.dataFolder = dataRoot;
     services.initialScan = options.scan;
     services.initialWatch = options.watch;
+    services.initialDevices = options.devices;
     services.saveAutoRecord = !options.simulatePassSeconds.has_value();
     services.chooseExportFile = [](const std::string& name) {
         return platform::chooseExportFile(name);

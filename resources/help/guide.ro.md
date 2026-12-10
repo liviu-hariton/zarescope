@@ -85,6 +85,14 @@ Dă clic pe un canal ca să asculți doar acel canal (Fixează); încă un clic,
 
 Pentru banda aeronautică sau orice altceva, parcurge banda în pagina Benzi și apasă Urmărește-le: semnalele de voce găsite, câte încap într-o acordare, devin lista Găsite. Fiecare apel e numărat pe pătratul lui și în jurnal, câte un rând pe canal pe zi. O acordare în altă parte încheie urmărirea.
 
+### Dispozitive
+
+Senzorii din jur trimit din când în când mesaje scurte: stații meteo, termometre, sonerii, senzori de presiune în pneuri, contoare. Pagina Dispozitive îi arată, cu citirile lor. Sunt decodați de rtl_433, un program gratuit pe care îl instalezi o singură dată, în Terminal: `brew install rtl_433`. Apoi apasă Caută din nou în pagină.
+
+Alege 433,92 MHz (majoritatea senzorilor) sau 868,3 MHz (senzori mai noi, alarme, contoare inteligente) și apasă Ascultă dispozitivele. Stickul se acordează în apropiere și îi dă lui rtl_433 o felie îngustă din ce recepționează, așa că spectrul, waterfall-ul și ascultarea merg mai departe ca de obicei. Majoritatea senzorilor trimit la 30–90 de secunde, așa că lasă-i câteva minute. Fiecare dispozitiv apare cu numărul și canalul lui, ultimele citiri, cât s-a ridicat ultimul mesaj peste zgomot și câte s-au auzit; ține mouse-ul pe citiri ca să le vezi pe toate.
+
+Te poți aștepta la senzorii vecinilor și la pneurile mașinilor care trec: ce se aude rămâne pe acest Mac, în jurnal, câte un rând pe dispozitiv pe zi. Acordarea în altă parte o întrerupe; Acordează acolo o reia.
+
 <!-- id: aircraft -->
 ## Avioanele
 

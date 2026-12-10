@@ -40,6 +40,7 @@ Cocoa, CoreLocation, Foundation, Metal, QuartzCore, UniformTypeIdentifiers and U
 | Program | Version checked | Licence | Why | How |
 |---|---|---|---|---|
 | [SatDump](https://www.satdump.org) | 1.2.2 | GPL-3.0 | Decodes Meteor-M LRPT recordings into images (delegated to it in v1) | The user installs it (`brew install --cask satdump`). Run as a separate process; found in `/Applications/SatDump.app`, `~/Applications`, Homebrew's bin or `PATH`. The app works without it and says how to install it. |
+| [rtl_433](https://github.com/merbanan/rtl_433) | 25.12 | GPL-2.0-or-later | Decodes the scanner's devices (sensors at 433.92 and 868.3 MHz) from a slice of the receiver's samples (v2) | The user installs it (`brew install rtl_433`). Run as a separate process fed through its standard input; found in Homebrew's bin or `PATH`. It never opens the stick. The app works without it and says how to install it. |
 
 ## Online data sources (not linked)
 

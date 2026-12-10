@@ -14,6 +14,7 @@
 #include "dsp/SignalGenerator.h"
 #include "integrations/Rtl433Runner.h"
 #include "platform/Process.h"
+#include "ui/DeviceView.h"
 
 #include <doctest/doctest.h>
 
@@ -474,6 +475,17 @@ TEST_CASE("devices: the demo band's thermometer reaches rtl_433 through the rece
     runner.stop();
     receiver.setTap(0);
     receiver.close();
+}
+
+TEST_CASE("devices: readings get their units, raw rows are left out") {
+    const auto fields = nlohmann::ordered_json::parse(
+        R"({"battery_ok":0,"temperature_C":-3.25,"humidity":81,"wind_avg_km_h":12.0,)"
+        R"("wind_dir_deg":270,"button":"ring","rows":[{"len":24}],"codes":["{24}b38f0a"],"state":1})");
+    const std::vector<std::string> readings =
+        ui::formatReadings(fields, "battery ok", "battery low");
+    CHECK(readings == std::vector<std::string>{"-3.2 °C", "81 %", "12.0 km/h", "270°",
+                                               "button ring", "state 1", "battery low"});
+    CHECK(ui::formatReadings(nlohmann::ordered_json::object(), "ok", "low").empty());
 }
 
 TEST_CASE("devices: a weak sensor decodes once the tap has levelled its slice") {

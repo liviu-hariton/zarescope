@@ -44,8 +44,8 @@ These rules hold:
 | `zarescope_sat` | `SatCatalog`, `Orbit` (TLE, propagator, passes), `SatelliteService`, `PassScheduler` | sgp4, `zarescope_net`, nlohmann/json, `zarescope_device` (timestamps) |
 | `zarescope_audio` | `AudioOutput`, `AudioRing` | miniaudio |
 | `zarescope_device` | `SampleSource`, `RtlSdrSource`, `FileSource`, `IqMetadata`, `IqRecorder`, `DeviceIdentity`, `Presets`, `Receiver` | `zarescope_dsp`, `zarescope_audio`, librtlsdr (static), libusb (static), nlohmann/json |
-| `zarescope_os` | `runProcess` (POSIX), where external tools live (macOS) | — |
-| `zarescope_integrations` | `SatDumpRunner` | `zarescope_os`, `zarescope_device`, nlohmann/json |
+| `zarescope_os` | `runProcess` and `StreamingProcess` (POSIX), where external tools live (macOS) | — |
+| `zarescope_integrations` | `SatDumpRunner`, `Rtl433Runner` | `zarescope_os`, `zarescope_device`, nlohmann/json |
 | `zarescope_store` | `Journal`, `JournalService` | SQLite (system), nlohmann/json, `zarescope_device` (timestamps) |
 | `zarescope_appcore` | `PassAutomation`, `Settings`, `UpdateChecker` (`src/app`) | `zarescope_device`, `zarescope_sat`, `zarescope_integrations`, `zarescope_net` |
 | `zarescope_theme` | `DesignTokens` | nlohmann/json |
@@ -80,6 +80,8 @@ Dependencies point one way. Nothing outside `src/platform/macos` includes an App
   - **Retunes.** A change of frequency or rate in the blocks resets the analyser and the trace.
   - **Band survey** (the scanner; DECISIONS.md, 2026-12-11). `startSurvey(config)` makes the control thread hop across the range (`dsp::sweepCentres`, every other sweep shifted by half a step) and wait on a 2 ms tick. For each hop the DSP thread drops 3 settling blocks, averages 65 536 samples with its own `SpectrumAnalyzer` and queues a `SurveyStep`; the hop's serial, published with release, tells the two threads which hop is measured. Meanwhile the waterfall, demodulator, ADS-B and recorder are skipped. Tuning by hand ends the survey; `stopSurvey()` tunes back.
 - **BandSurvey** (`src/dsp`). Pure: folds each step's usable middle (75 %, minus the DC bins) into per-bin latest, peak hold and hop floor (20th percentile), and groups bins 10 dB over their floor into signals. Owned by `ScannerView` on the UI thread.
+- **IQ tap** (`dsp::IqTap`, on the DSP thread; DECISIONS.md, 2026-12-11, devices). `Receiver::setTap(frequencyHz)` asks for a slice around an absolute frequency: whenever it fits inside the capture (`device::tapFits`) and no survey runs, each block is shifted, filtered and decimated by 10 to about 240 kS/s, levelled (noise floor at about −22 dBFS, peaks under −3 dBFS) and queued as cu8 (`SpscSlots<TapBlock>`, 128 slots, about 3.5 s). One consumer drains it with `drainTap`: the rtl_433 runner's worker thread, not the UI. It pauses by itself while the receiver is tuned elsewhere (`ReceiverStatus::tapActive`).
+- **Rtl433Runner** (`src/integrations`). Finds rtl_433 (`platform::rtl433Candidates`) and reads its version on its worker thread; once started, pulls the tap's slices and writes them to rtl_433's input (`platform::StreamingProcess`: posix_spawn with an input and an output pipe, its own process group, no SIGPIPE), starting it with the first slice and again when the rate changes. A reader thread parses each output line (`parseRtl433Line`) into an `Rtl433Event` queue that `MainWindow` drains each frame into `DeviceView` and the journal.
 - **ChannelWatch** (`src/dsp`; DECISIONS.md, 2026-12-11, channel watch). Pure: `watchCentre` picks where to tune so a list fits with the DC spike clear of every channel, `measureChannels` sums each channel's power from a waterfall row, and `ChannelWatch` keeps a floor per channel, decides what is on air (hysteresis), which channel plays (hang, hold, skip, data channels) and counts calls. Owned by `ChannelView`; `MainWindow` feeds it the rows it drains for the waterfall, moves the VFO to `current()`, opens the squelch only while `playing()`, and writes each ended call to the journal. **ChannelLists** (`src/device`) reads `resources/channels.json`.
 - **BandPlan** (`src/device`). The European band plan from `resources/bandplan.json`: names, listening modes, and which bands are data, digital or encrypted (shown, never decoded).
 - **SpectrumAnalyzer.** The pipeline is:
@@ -196,7 +198,7 @@ PassAutomation::update(now, passes)
   - the shared widgets: buttons, status chips, segmented control, banners and a few line icons.
 - **MainWindow** is the fixed layout of DESIGN.md §6.
   - **Top bar:** logo, frequency display (the VFO) with presets, gain, mode, sound, receiver chip, LIVE/REPLAY chip, record button and settings (theme, language).
-  - **Tabs.** Spectrum, Aircraft (`AircraftView`: table and radar), Satellites (`SatelliteView`: next-pass card, pass list, polar plot) and Scanner (`ScannerView`, two pages: Bands, the survey's range, wide spectrum, band strip and signals; Channels, `ChannelView`'s list, now playing and channel tiles). They show even without a receiver.
+  - **Tabs.** Spectrum, Aircraft (`AircraftView`: table and radar), Satellites (`SatelliteView`: next-pass card, pass list, polar plot) and Scanner (`ScannerView`, three pages: Bands, the survey's range, wide spectrum, band strip and signals; Channels, `ChannelView`'s list, now playing and channel tiles; Devices, `DeviceView`'s frequency, state and device table). They show even without a receiver.
   - **VFO.** The window keeps the VFO, an absolute frequency, and publishes its offset from the centre to the receiver every frame. Leaving the span retunes the stick off centre.
   - **Banner:** recording, or a notice or error.
   - **Body:** the spectrum area, or the empty state.

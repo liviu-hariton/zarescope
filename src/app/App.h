@@ -45,6 +45,8 @@ struct Options {
     std::string scan;
     // Start watching this channel list at start-up (pmr446, lpd433, marine).
     std::string watch;
+    // Start listening for devices at start-up (433 or 868; needs rtl_433).
+    std::string devices;
 };
 
 class App {

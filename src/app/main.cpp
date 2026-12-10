@@ -15,6 +15,8 @@
 //                        868, airband, marine, vhf, uhf or all
 //   --watch LIST         start watching a channel list once a receiver runs:
 //                        pmr446, lpd433 or marine (resources/channels.json)
+//   --devices 433|868    start listening for devices (rtl_433, installed
+//                        separately) once a receiver runs
 //   --print-menus        print the menu bar (English) and exit
 //   --simulate-pass SECONDS
 //                        a made-up Meteor pass from 20 s after start-up, recorded
@@ -84,6 +86,13 @@ bool parseArguments(int argc, char** argv, zarescope::app::Options& options) {
         } else if (arg == "--watch" && i + 1 < argc) {
             // The lists come from channels.json; an unknown id is ignored then.
             options.watch = argv[++i];
+        } else if (arg == "--devices" && i + 1 < argc) {
+            const std::string_view band = argv[++i];
+            if (band != "433" && band != "868") {
+                std::fprintf(stderr, "--devices takes 433 or 868\n");
+                return false;
+            }
+            options.devices = std::string(band);
         } else if (arg == "--simulate-band") {
             options.simulateBand = true;
         } else if (arg == "--print-menus") {

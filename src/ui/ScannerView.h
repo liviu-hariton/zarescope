@@ -23,10 +23,10 @@
 // The view owns the dsp::BandSurvey that the receiver's survey steps are
 // folded into; the results stay on screen after the scan stops.
 //
-// The tab has two pages, switched at the left of the controls row: Bands
-// (the survey, above) and Channels (ChannelView, the channel watch). Watch
-// these, on the Bands page, hands the voice signals found to the Channels
-// page as the list Found.
+// The tab has three pages, switched at the left of the controls row: Bands
+// (the survey, above), Channels (ChannelView, the channel watch) and Devices
+// (DeviceView, the sensors rtl_433 decodes). Watch these, on the Bands page,
+// hands the voice signals found to the Channels page as the list Found.
 
 #pragma once
 
@@ -34,6 +34,7 @@
 #include "device/Receiver.h"
 #include "dsp/BandSurvey.h"
 #include "ui/ChannelView.h"
+#include "ui/DeviceView.h"
 #include "ui/UiKit.h"
 
 #include <chrono>
@@ -55,6 +56,7 @@ struct ScannerActions {
     std::optional<Listen> listen;
     bool connect = false;  // "Connect receiver" (the source can't be retuned)
     ChannelActions channels;  // the Channels page
+    DeviceActions devices;    // the Devices page
 };
 
 // True for a range id selectRange() knows (for the command line).
@@ -71,7 +73,7 @@ public:
     // `allowed`: the user may start a scan (no recording, no pass holding
     // the receiver).
     ScannerActions draw(UiKit& ui, ImVec2 pos, ImVec2 size, const device::ReceiverStatus& status,
-                        bool allowed);
+                        const integrations::Rtl433Status& rtl433, bool allowed);
 
     // Signals found so far (for the tab's label).
     [[nodiscard]] size_t signalCount() const { return m_signals.size(); }
@@ -86,6 +88,9 @@ public:
     // The Channels page and its watch.
     [[nodiscard]] ChannelView& channels() { return m_channelView; }
     void showChannels() { m_page = 1; }
+    // The Devices page.
+    [[nodiscard]] DeviceView& devices() { return m_deviceView; }
+    void showDevices() { m_page = 2; }
 
     // The voice signals found, as a channel list: those of the commonest
     // mode, as many as fit in one tuning at `sampleRateSps` (nullopt: none).
@@ -101,7 +106,8 @@ private:
 
     const device::BandPlan* m_plan;
     ChannelView m_channelView;
-    int m_page = 0;  // 0 Bands, 1 Channels
+    DeviceView m_deviceView;
+    int m_page = 0;  // 0 Bands, 1 Channels, 2 Devices
     int m_range = 0;
     std::unique_ptr<dsp::BandSurvey> m_survey;
     // The signals and the level range, recomputed a few times a second.

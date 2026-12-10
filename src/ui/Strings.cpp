@@ -746,9 +746,9 @@ constexpr std::array<Entry, kStringCount> kStrings{{
     {StringId::ScanPageChannels, "Channels", "Canale"},
     {StringId::TipScanPage,
      "Bands: sweep a range to find what is on the air. Channels: watch a list of channels at once "
-     "and hear the busy one.",
+     "and hear the busy one. Devices: the sensors around, decoded by rtl_433.",
      "Benzi: parcurge un interval ca să găsești ce emite. Canale: urmărește o listă de canale "
-     "deodată și ascultă-l pe cel ocupat."},
+     "deodată și ascultă-l pe cel ocupat. Dispozitive: senzorii din jur, decodați de rtl_433."},
     {StringId::WatchListPmr446, "PMR446", "PMR446"},
     {StringId::WatchListLpd433, "LPD433", "LPD433"},
     {StringId::WatchListMarine, "Marine", "Maritim"},
@@ -807,6 +807,72 @@ constexpr std::array<Entry, kStringCount> kStrings{{
     {StringId::JournalChannels, "Channels", "Canale"},
     {StringId::JournalChannelTitle, "{} · channel {}", "{} · canalul {}"},
     {StringId::JournalChannelDetail, "{} · {} calls · {} on air", "{} · {} apeluri · {} în emisie"},
+    {StringId::ScanPageDevices, "Devices", "Dispozitive"},
+    {StringId::TipDevicesBand,
+     "433.92 MHz: weather stations, thermometers, doorbells, tyre-pressure sensors, remote "
+     "controls. 868.3 MHz: newer sensors, alarms and smart meters.",
+     "433,92 MHz: stații meteo, termometre, sonerii, senzori de presiune în pneuri, telecomenzi. "
+     "868,3 MHz: senzori mai noi, alarme și contoare inteligente."},
+    {StringId::DevicesStart, "Listen for devices", "Ascultă dispozitivele"},
+    {StringId::DevicesStop, "Stop listening", "Oprește ascultarea"},
+    {StringId::TipDevicesStart,
+     "Tunes near this frequency and hands a narrow slice around it to rtl_433, which decodes the "
+     "sensors it knows (hundreds of kinds).",
+     "Acordează lângă această frecvență și îi dă lui rtl_433 o felie îngustă din jurul ei; rtl_433 "
+     "decodează senzorii pe care îi cunoaște (sute de tipuri)."},
+    {StringId::DevicesMissingShort, "rtl_433 isn't installed.", "rtl_433 nu e instalat."},
+    {StringId::DevicesMissing,
+     "Devices are decoded by rtl_433, a free program installed separately. Install it with "
+     "Homebrew in Terminal, then look again:",
+     "Dispozitivele sunt decodate de rtl_433, un program gratuit, instalat separat. Instalează-l "
+     "cu Homebrew în Terminal, apoi caută din nou:"},
+    {StringId::DevicesLookAgain, "Look again", "Caută din nou"},
+    {StringId::TipDevicesLookAgain, "Looks for rtl_433 again, after it was installed.",
+     "Caută din nou rtl_433, după ce a fost instalat."},
+    {StringId::DevicesNoSource, "No receiver is running.", "Niciun receptor nu funcționează."},
+    {StringId::DevicesNotCovered, "This recording doesn't cover this frequency.",
+     "Înregistrarea nu acoperă această frecvență."},
+    {StringId::DevicesIdle,
+     "Sensors around you send short messages now and then: weather stations, thermometers, "
+     "doorbells, tyre-pressure sensors, meters. rtl_433 decodes them, and each one appears here "
+     "with its latest readings. What is heard stays on this Mac.",
+     "Senzorii din jur trimit din când în când mesaje scurte: stații meteo, termometre, sonerii, "
+     "senzori de presiune în pneuri, contoare. rtl_433 le decodează, iar fiecare apare aici cu "
+     "ultimele citiri. Ce se aude rămâne pe acest Mac."},
+    {StringId::DevicesFailed, "rtl_433 didn't run: {}", "rtl_433 nu a funcționat: {}"},
+    {StringId::DevicesPaused, "Paused: {} is outside the receiver's span",
+     "În pauză: {} e în afara benzii receptorului"},
+    {StringId::DevicesTuneThere, "Tune there", "Acordează acolo"},
+    {StringId::DevicesListening, "Listening", "Ascultare"},
+    {StringId::DevicesWaiting, "Most sensors send a message every 30 to 90 seconds.",
+     "Majoritatea senzorilor trimit un mesaj la 30–90 de secunde."},
+    {StringId::DevicesLastMessage, "last message {}", "ultimul mesaj {}"},
+    {StringId::DevicesWhile, "Tuning elsewhere pauses it.", "Acordarea în altă parte o întrerupe."},
+    {StringId::DevicesCounts, "devices {} · messages {}", "dispozitive {} · mesaje {}"},
+    {StringId::DevicesChannel, "ch {}", "can. {}"},
+    {StringId::DevicesBatteryOk, "battery ok", "baterie bună"},
+    {StringId::DevicesBatteryLow, "battery low", "baterie slabă"},
+    {StringId::DevicesJustNow, "just now", "chiar acum"},
+    {StringId::ColDevice, "Device", "Dispozitiv"},
+    {StringId::ColDeviceId, "ID", "ID"},
+    {StringId::ColReadings, "Readings", "Citiri"},
+    {StringId::ColSnr, "SNR", "SNR"},
+    {StringId::TipDevicesModel, "The kind of device, as rtl_433 names its message format.",
+     "Tipul dispozitivului, după cum numește rtl_433 formatul mesajului."},
+    {StringId::TipDevicesId,
+     "The device's own number and channel. Many sensors pick a new number when their batteries are "
+     "changed.",
+     "Numărul propriu al dispozitivului și canalul. Mulți senzori își aleg un număr nou când li se "
+     "schimbă bateriile."},
+    {StringId::TipDevicesReadings, "Its latest message. Hover a row for every reading.",
+     "Ultimul său mesaj. Ține mouse-ul pe un rând pentru toate citirile."},
+    {StringId::TipDevicesSnr, "How far its last message stood above the noise.",
+     "Cât de mult s-a ridicat ultimul mesaj peste zgomot."},
+    {StringId::TipDevicesHeard, "Messages decoded from it.", "Mesaje decodate de la el."},
+    {StringId::TipDevicesLastHeard, "When its last message came.",
+     "Când a venit ultimul său mesaj."},
+    {StringId::KindDevice, "Device", "Dispozitiv"},
+    {StringId::JournalDevices, "Devices", "Dispozitive"},
 }};
 
 constexpr bool rowsMatchIds() {

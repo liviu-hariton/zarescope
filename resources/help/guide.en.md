@@ -85,6 +85,14 @@ Click a channel to listen to it only (Hold); click it again to watch them all. R
 
 For airband or anything else, sweep its band on the Bands page and press Watch these: the voice signals found, as many as fit in one tuning, become the list Found. Each call is counted on its tile and in the journal, one row per channel a day. Tuning elsewhere ends the watch.
 
+### Devices
+
+Sensors around you send short messages now and then: weather stations, thermometers, doorbells, tyre-pressure sensors, meters. The Devices page lists them with their readings. They are decoded by rtl_433, a free program you install once, in Terminal: `brew install rtl_433`. Then press Look again on the page.
+
+Pick 433.92 MHz (most sensors) or 868.3 MHz (newer sensors, alarms, smart meters) and press Listen for devices. The stick tunes close by and hands rtl_433 a narrow slice of what it receives, so the spectrum, waterfall and listening carry on as usual. Most sensors send every 30 to 90 seconds, so give it a few minutes. Each device appears with its id and channel, its latest readings, how far its last message stood above the noise and how many were heard; hover the readings to see them all.
+
+Expect your neighbours' sensors, and the tyres of cars passing by: what is heard stays on this Mac, in the journal, one row per device a day. Tuning elsewhere pauses it; Tune there brings it back.
+
 <!-- id: aircraft -->
 ## Aircraft
 

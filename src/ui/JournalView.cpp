@@ -16,9 +16,9 @@ namespace {
 // Body text measure: about 65 characters of 15-px Inter.
 constexpr float kMeasurePx = 520.0F;
 
-constexpr std::array<store::EventKind, 5> kKinds{
-    store::EventKind::Pass, store::EventKind::Images, store::EventKind::Aircraft,
-    store::EventKind::Recording, store::EventKind::Channel};
+constexpr std::array<store::EventKind, 6> kKinds{
+    store::EventKind::Pass,      store::EventKind::Images,  store::EventKind::Aircraft,
+    store::EventKind::Recording, store::EventKind::Channel, store::EventKind::Device};
 
 StringId kindLabel(store::EventKind kind) {
     switch (kind) {
@@ -27,12 +27,13 @@ StringId kindLabel(store::EventKind kind) {
     case store::EventKind::Aircraft: return StringId::KindAircraft;
     case store::EventKind::Recording: return StringId::KindRecording;
     case store::EventKind::Channel: return StringId::KindChannel;
+    case store::EventKind::Device: return StringId::KindDevice;
     }
     return StringId::KindPass;
 }
 
 // Each kind's colour, always next to its name: violet for passes, success
-// for images, live for aircraft and channels (heard on the air), recording
+// for images, live for aircraft, channels and devices (heard on the air), recording
 // for recordings.
 std::string_view kindToken(store::EventKind kind) {
     switch (kind) {
@@ -41,6 +42,7 @@ std::string_view kindToken(store::EventKind kind) {
     case store::EventKind::Aircraft: return "live";
     case store::EventKind::Recording: return "recording";
     case store::EventKind::Channel: return "live";
+    case store::EventKind::Device: return "live";
     }
     return "text/secondary";
 }
@@ -64,15 +66,17 @@ JournalViewActions JournalView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
     const float controlH = ui.size("control");
 
     // Filter bar.
-    const std::array<std::string_view, 6> kinds{
+    const std::array<std::string_view, 7> kinds{
         ui.tr(StringId::JournalAll),        ui.tr(StringId::JournalPasses),
         ui.tr(StringId::JournalImages),     ui.tr(StringId::JournalAircraft),
-        ui.tr(StringId::JournalRecordings), ui.tr(StringId::JournalChannels)};
+        ui.tr(StringId::JournalRecordings), ui.tr(StringId::JournalChannels),
+        ui.tr(StringId::JournalDevices)};
+    const int kindCount = static_cast<int>(kinds.size());
     float x = pos.x;
-    if (ui.segmented("journalKind", ImVec2(x, pos.y), kinds.data(), 6, m_kind)) {
+    if (ui.segmented("journalKind", ImVec2(x, pos.y), kinds.data(), kindCount, m_kind)) {
         actions.filter = filter();
     }
-    x += ui.segmentedWidth(kinds.data(), 6) + ui.spacing("16");
+    x += ui.segmentedWidth(kinds.data(), kindCount) + ui.spacing("16");
 
     const std::string_view json = ui.tr(StringId::ExportJson);
     const std::string_view csv = ui.tr(StringId::ExportCsv);

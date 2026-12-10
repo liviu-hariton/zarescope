@@ -151,6 +151,7 @@ add_library(zarescope_ui STATIC
     ui/AircraftView.cpp
     ui/AppMenuModel.cpp
     ui/ChannelView.cpp
+    ui/DeviceView.cpp
     ui/Guide.cpp
     ui/HelpView.cpp
     ui/theme/PlotTheme.cpp
@@ -169,7 +170,7 @@ add_library(zarescope_ui STATIC
     ui/UiKit.cpp
     ui/Units.cpp
     ui/WaterfallColors.cpp)
-target_link_libraries(zarescope_ui PUBLIC zarescope_theme zarescope_device zarescope_adsb zarescope_sat zarescope_appcore zarescope_store zarescope_online zs_imgui zs_implot)
+target_link_libraries(zarescope_ui PUBLIC zarescope_theme zarescope_device zarescope_integrations zarescope_adsb zarescope_sat zarescope_appcore zarescope_store zarescope_online zs_imgui zs_implot)
 zarescope_set_warnings(zarescope_ui)
 
 if(APPLE)

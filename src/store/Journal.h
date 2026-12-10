@@ -41,9 +41,10 @@ namespace zarescope::store {
 
 using Clock = std::chrono::system_clock;
 
-enum class EventKind { Pass, Images, Aircraft, Recording, Channel };
+enum class EventKind { Pass, Images, Aircraft, Recording, Channel, Device };
 
-std::string_view kindName(EventKind kind);  // "pass", "images", "aircraft", "recording", "channel"
+std::string_view kindName(
+    EventKind kind);  // "pass", "images", "aircraft", "recording", "channel", "device"
 std::optional<EventKind> parseKind(std::string_view name);
 
 struct JournalEvent {

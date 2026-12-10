@@ -47,6 +47,9 @@ constexpr float kIconPx = 16.0F;
 constexpr double kOffCentreFraction = 1.0 / 8.0;
 // A squelch no channel reaches: the audio stays shut.
 constexpr float kSquelchClosedDb = 100.0F;
+// The devices' slice (±125 kHz) must stay clear of the DC spike at the
+// centre: closer than this, the stick retunes.
+constexpr int64_t kTapClearOfDcHz = 130'000;
 
 // Click snapping and scroll steps per mode: FM broadcast on a 50/100 kHz
 // raster, narrowband FM on 6.25/12.5 kHz, AM airband on 8.33 kHz channels.
@@ -137,7 +140,8 @@ MainWindow::MainWindow(const theme::DesignTokens& tokens, const Typography& typo
       m_spectrum(tokens),
       m_scannerView(&m_services.bandPlan, &m_services.channelLists),
       m_pendingScan(m_services.initialScan),
-      m_pendingWatch(m_services.initialWatch) {
+      m_pendingWatch(m_services.initialWatch),
+      m_pendingDevices(m_services.initialDevices) {
     m_services.receiver->setTraceSmoothing(m_traceSmoothing);
     m_settings = m_services.settings;
     m_savedSettings = m_settings;
@@ -305,6 +309,16 @@ void MainWindow::pullData() {
             m_pendingWatch.clear();
         }
     }
+    // --devices: likewise, once a source runs.
+    if (!m_pendingDevices.empty() && m_status.state == ReceiverState::Running &&
+        !m_sourceKey.empty()) {
+        DeviceView& devices = m_scannerView.devices();
+        if (devices.selectBand(m_pendingDevices)) {
+            m_scannerView.showDevices();
+            startDevices(devices.selectedHz());
+        }
+        m_pendingDevices.clear();
+    }
     // The scanner's hops, whichever tab is open.
     receiver.drainSurvey([this](const device::SurveyStep& step) { m_scannerView.addStep(step); });
     if (receiver.latestTrace(m_trace)) {
@@ -384,6 +398,7 @@ void MainWindow::pullData() {
         m_vfoHz = m_status.source.centerFrequencyHz;
     }
     updateWatch();
+    updateDevices();
     // The demodulator listens at the VFO's offset from the centre.
     if (running) {
         m_demod.offsetHz = static_cast<double>(m_vfoHz - m_status.source.centerFrequencyHz);
@@ -477,7 +492,8 @@ void MainWindow::listenAt(int64_t frequencyHz, dsp::DemodMode mode) {
 
 void MainWindow::drawScannerArea(ImVec2 origin, ImVec2 size) {
     const bool allowed = userMayControl() && m_recording.state == RecorderState::Idle;
-    const ScannerActions actions = m_scannerView.draw(m_ui, origin, size, m_status, allowed);
+    const ScannerActions actions =
+        m_scannerView.draw(m_ui, origin, size, m_status, m_rtl433, allowed);
     device::Receiver& receiver = *m_services.receiver;
     if (actions.start && allowed) {
         stopWatch();
@@ -497,6 +513,18 @@ void MainWindow::drawScannerArea(ImVec2 origin, ImVec2 size) {
     }
     if (actions.connect) {
         m_openDevices = true;
+    }
+    if (actions.devices.start && allowed) {
+        startDevices(*actions.devices.start);
+    }
+    if (actions.devices.stop) {
+        stopDevices();
+    }
+    if (actions.devices.probe && m_services.rtl433 != nullptr) {
+        m_services.rtl433->probe();
+    }
+    if (actions.devices.tuneTo && allowed) {
+        startDevices(*actions.devices.tuneTo);
     }
 }
 
@@ -580,6 +608,82 @@ void MainWindow::updateWatch() {
         event.key = key;
         m_services.journal->add(event);
     }
+}
+
+void MainWindow::startDevices(int64_t frequencyHz) {
+    if (m_services.rtl433 == nullptr || m_status.state != ReceiverState::Running) {
+        return;
+    }
+    device::Receiver& receiver = *m_services.receiver;
+    const auto& source = m_status.source;
+    // Tune only when it must: the frequency outside the capture, or so near
+    // the centre that the stick's DC spike would sit in the slice.
+    const bool fits = device::tapFits(frequencyHz, source.centerFrequencyHz, source.sampleRateSps);
+    const bool nearCentre = std::llabs(frequencyHz - source.centerFrequencyHz) < kTapClearOfDcHz;
+    if (m_status.tunable && (m_status.surveying || !fits || nearCentre)) {
+        receiver.stopSurvey();
+        stopWatch();
+        // As tuneTo does: off the centre (300 kHz at 2.4 MS/s).
+        receiver.setCenterFrequency(std::clamp(
+            frequencyHz + static_cast<int64_t>(source.sampleRateSps * kOffCentreFraction),
+            device::kMinFrequencyHz, device::kMaxFrequencyHz));
+        m_vfoHz = frequencyHz;
+    }
+    receiver.setTap(frequencyHz);
+    m_services.rtl433->start(frequencyHz);
+    m_scannerView.devices().setListening(frequencyHz);
+}
+
+void MainWindow::stopDevices() {
+    m_services.receiver->setTap(0);
+    if (m_services.rtl433 != nullptr) {
+        m_services.rtl433->stop();
+    }
+    m_scannerView.devices().setListening(0);
+}
+
+void MainWindow::updateDevices() {
+    if (m_services.rtl433 == nullptr) {
+        return;
+    }
+    m_rtl433 = m_services.rtl433->status();
+    DeviceView& view = m_scannerView.devices();
+    // rtl_433 isn't installed: nothing to listen with (the page says how to
+    // get it; Look again finds it).
+    if (m_rtl433.probed && !m_rtl433.executable && view.listeningHz() != 0) {
+        stopDevices();
+    }
+    m_services.rtl433->drainEvents([&](const integrations::Rtl433Event& event) {
+        view.add(event);
+        if (m_services.journal == nullptr) {
+            return;
+        }
+        // One row per device per UTC day: its time is when it was first
+        // heard that day (an update keeps it), its detail the latest readings.
+        const std::string day =
+            std::format("{:%F}", std::chrono::floor<std::chrono::days>(event.time));
+        const std::string key = "device:" + day + ":" + event.key;
+        std::string readings;
+        for (const std::string& reading :
+             formatReadings(event.fields, m_ui.tr(StringId::DevicesBatteryOk),
+                            m_ui.tr(StringId::DevicesBatteryLow))) {
+            readings += (readings.empty() ? "" : " · ") + reading;
+        }
+        store::JournalEvent entry;
+        entry.kind = store::EventKind::Device;
+        entry.timeUtc = event.time;
+        entry.title = event.id.empty() ? event.model : event.model + " " + event.id;
+        entry.detail = readings.empty() ? formatFrequency(view.listeningHz()) : readings;
+        entry.data = nlohmann::json{{"model", event.model},
+                                    {"id", event.id},
+                                    {"channel", event.channel},
+                                    {"frequencyHz", event.frequencyHz != 0 ? event.frequencyHz
+                                                                           : view.listeningHz()},
+                                    {"readings", event.fields}}
+                         .dump();
+        entry.key = key;
+        m_services.journal->add(entry);
+    });
 }
 
 void MainWindow::draw(ShellState& state) {

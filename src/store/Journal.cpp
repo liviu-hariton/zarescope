@@ -113,13 +113,14 @@ std::string_view kindName(EventKind kind) {
         case EventKind::Aircraft: return "aircraft";
         case EventKind::Recording: return "recording";
         case EventKind::Channel: return "channel";
+        case EventKind::Device: return "device";
         }
     return "pass";
 }
 
 std::optional<EventKind> parseKind(std::string_view name) {
     for (const EventKind kind : {EventKind::Pass, EventKind::Images, EventKind::Aircraft,
-                                 EventKind::Recording, EventKind::Channel}) {
+                                 EventKind::Recording, EventKind::Channel, EventKind::Device}) {
         if (kindName(kind) == name) {
             return kind;
         }
