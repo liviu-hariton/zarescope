@@ -88,6 +88,18 @@ std::string UiKit::statusSoftToken(Status status) {
 
 // --- Text ---------------------------------------------------------------------
 
+std::string UiKit::ago(std::chrono::system_clock::time_point when) const {
+    const auto elapsed = std::chrono::system_clock::now() - when;
+    const auto minutes = std::chrono::duration_cast<std::chrono::minutes>(elapsed).count();
+    if (minutes < 1) {
+        return std::string(tr(StringId::AgeJustNow));
+    }
+    if (minutes < 120) {
+        return trf(StringId::AgeMinutes, minutes);
+    }
+    return trf(StringId::AgeHours, minutes / 60);
+}
+
 ImVec2 UiKit::textSize(TypeRole role, std::string_view text, float wrapWidth) const {
     const auto& f = face(role);
     return f.font->CalcTextSizeA(f.sizePx, FLT_MAX, wrapWidth, text.data(),

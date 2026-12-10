@@ -285,6 +285,17 @@ void MainWindow::pullData() {
         m_tab = Tab::Aircraft;
     }
     m_wasAdsbActive = m_status.adsbActive;
+    // Online services: the switches, the station and whether the sky check
+    // is on screen go to the worker; its answers come back.
+    if (m_services.online != nullptr) {
+        online::OnlineService& service = *m_services.online;
+        service.setSwitches({.spaceWeather = m_settings.onlineSpaceWeather,
+                             .catalogCheck = m_settings.onlineCatalogCheck,
+                             .skyCheck = m_settings.onlineSkyCheck});
+        service.setStation(m_aircraft.station());
+        service.setSkyWanted(m_tab == Tab::Aircraft);
+        m_online = service.snapshot();
+    }
     // A preset's gain ends when the stick leaves the preset's frequency.
     const device::PresetGainView gainView{
         .deviceOpen = m_status.isDevice && m_status.state == ReceiverState::Running,
@@ -1096,7 +1107,9 @@ void MainWindow::drawBody() {
             ImVec2(areaSize.x - 2.0F * pad, areaSize.y - pad), m_satellites,
             m_services.satellites != nullptr ? m_services.satellites->catalog()
                                              : std::vector<sat::Satellite>{},
-            m_services.automation != nullptr ? &m_automation : nullptr);
+            m_services.automation != nullptr ? &m_automation : nullptr,
+            m_services.online != nullptr && m_online.switches.catalogCheck ? &m_online.catalog
+                                                                           : nullptr);
         if (m_services.automation != nullptr) {
             if (actions.autoRecord) {
                 m_services.automation->setEnabled(*actions.autoRecord);
@@ -1311,9 +1324,22 @@ void MainWindow::drawSpectrumArea(ImVec2 origin, ImVec2 size) {
 void MainWindow::drawAircraftArea(ImVec2 origin, ImVec2 size) {
     ImDrawList& drawList = *ImGui::GetWindowDrawList();
     const float pad = m_ui.spacing("16");
-    const ImVec2 inner(origin.x + pad, origin.y);
-    const ImVec2 innerSize(size.x - 2.0F * pad, size.y - pad);
-    if (m_aircraft.aircraft().empty()) {
+    ImVec2 inner(origin.x + pad, origin.y);
+    ImVec2 innerSize(size.x - 2.0F * pad, size.y - pad);
+    // The sky check's line on top, while it's on.
+    const bool skyOn = m_services.online != nullptr && m_online.switches.skyCheck;
+    if (skyOn) {
+        const float used = drawSkyStrip(inner, innerSize.x);
+        inner.y += used;
+        innerSize.y -= used;
+    }
+    const std::vector<online::NearbyAircraft>* sky =
+        skyOn && m_online.sky.aircraft ? &*m_online.sky.aircraft : nullptr;
+    const bool skyHasAircraft =
+        sky != nullptr && std::any_of(sky->begin(), sky->end(), [](const auto& plane) {
+            return plane.position.has_value() && !plane.onGround;
+        });
+    if (m_aircraft.aircraft().empty() && !skyHasAircraft) {
         // Explain what's needed, and offer to set it up.
         const std::string_view text =
             m_status.adsbActive ? m_ui.tr(StringId::AdsbListening) : m_ui.tr(StringId::AdsbHint);
@@ -1321,19 +1347,115 @@ void MainWindow::drawAircraftArea(ImVec2 origin, ImVec2 size) {
         const ImVec2 textSize = m_ui.textSize(TypeRole::Body, text, measure);
         ImVec2 at(inner.x + (innerSize.x - measure) * 0.5F, inner.y + innerSize.y * 0.35F);
         m_ui.drawText(drawList, TypeRole::Body, at, m_ui.color("text/secondary"), text, measure);
+        at.y += textSize.y + m_ui.spacing("16");
         if (!m_status.adsbActive && m_status.isDevice) {
-            at.y += textSize.y + m_ui.spacing("16");
             if (m_ui.button("##tuneAdsb", at, m_ui.tr(StringId::TuneAdsb), ButtonKind::Primary)) {
-                for (const auto& preset : m_services.presets) {
-                    if (preset.id == "adsb") {
-                        applyPreset(preset);
-                    }
-                }
+                applyAdsbPreset();
             }
+            at.y += m_ui.size("control") + m_ui.spacing("16");
+        }
+        // Listening and nothing heard: point at the sky check.
+        if (m_status.adsbActive && !skyOn && m_services.online != nullptr) {
+            m_ui.drawText(drawList, TypeRole::Body, at, m_ui.color("text/secondary"),
+                          m_ui.tr(StringId::SkyOffHint), measure);
         }
         return;
     }
-    m_aircraftView.draw(m_ui, inner, innerSize, m_aircraft, unitSystemFromKey(m_settings.units));
+    m_aircraftView.draw(m_ui, inner, innerSize, m_aircraft, unitSystemFromKey(m_settings.units),
+                        sky);
+}
+
+void MainWindow::applyAdsbPreset() {
+    for (const auto& preset : m_services.presets) {
+        if (preset.id == "adsb") {
+            applyPreset(preset);
+        }
+    }
+}
+
+// The sky check (DECISIONS.md 2026-12-10): one row over the table and radar.
+// Left, what adsb.lol sees and how much of it this station receives; right,
+// when that was and "Check now". Errors carry the alert icon. While nothing
+// is received and the stick isn't on ADS-B, "Tune to ADS-B" sits here too,
+// since the empty-state button is replaced by the radar.
+float MainWindow::drawSkyStrip(ImVec2 origin, float width) {
+    ImDrawList& drawList = *ImGui::GetWindowDrawList();
+    const float rowHeight = m_ui.size("control");
+    const float gap = m_ui.spacing("8");
+    const online::SkyState& sky = m_online.sky;
+    const UnitSystem units = unitSystemFromKey(m_settings.units);
+    // 100 NM: "185 km", "100 NM" or "115 mi", whole numbers.
+    const std::string radiusText = std::format(
+        "{:.0f} {}", sky.radiusNm * 1.852 / kmPerDistanceUnit(units), distanceUnit(units));
+
+    std::string text;
+    bool problem = false;
+    if (!m_aircraft.station()) {
+        text = m_ui.tr(StringId::SkyNeedStation);
+    } else if (sky.aircraft) {
+        size_t seen = 0;
+        size_t received = 0;
+        for (const online::NearbyAircraft& plane : *sky.aircraft) {
+            if (plane.onGround) {
+                continue;
+            }
+            ++seen;
+            received += m_aircraft.aircraft().contains(plane.icao) ? 1U : 0U;
+        }
+        text = seen == 0 ? m_ui.trf(StringId::SkyNone, radiusText)
+                         : m_ui.trf(StringId::SkySees, seen, radiusText, received);
+    } else if (!sky.error.empty()) {
+        text = m_ui.trf(StringId::SkyFailed, sky.error);
+        problem = true;
+    } else {
+        text = m_ui.tr(StringId::SkyChecking);
+    }
+
+    // Right side first, so the text knows how much room it has.
+    float right = origin.x + width;
+    const bool canCheck = m_aircraft.station().has_value();
+    if (canCheck) {
+        const std::string_view checkLabel =
+            m_ui.tr(sky.checking ? StringId::UpdatesChecking : StringId::UpdatesCheckNow);
+        right -= m_ui.buttonWidth(checkLabel);
+        if (m_ui.button("##skyCheck", ImVec2(right, origin.y), checkLabel, ButtonKind::Secondary,
+                        Icon::None, !sky.checking)) {
+            m_services.online->checkSkyNow();
+        }
+        right -= gap;
+    }
+    if (!m_status.adsbActive && m_status.isDevice && m_aircraft.aircraft().empty()) {
+        const std::string_view tuneLabel = m_ui.tr(StringId::TuneAdsb);
+        right -= m_ui.buttonWidth(tuneLabel);
+        if (m_ui.button("##skyTuneAdsb", ImVec2(right, origin.y), tuneLabel, ButtonKind::Primary)) {
+            applyAdsbPreset();
+        }
+        right -= gap;
+    }
+    if (sky.fetched) {
+        const std::string age = m_ui.trf(StringId::SkyChecked, m_ui.ago(*sky.fetched));
+        const float ageWidth = m_ui.textSize(TypeRole::MonoSmall, age).x;
+        right -= ageWidth;
+        m_ui.drawTextCentered(drawList, TypeRole::MonoSmall, right, origin.y, rowHeight,
+                              m_ui.color("text/secondary"), age);
+        right -= gap;
+    }
+
+    float x = origin.x;
+    const ImU32 tone = m_ui.color(problem ? "warning" : "text/secondary");
+    if (problem) {
+        const float iconSize = m_ui.textSize(TypeRole::Body, "0").y;
+        m_ui.icon(drawList, Icon::Alert, ImVec2(x + iconSize * 0.5F, origin.y + rowHeight * 0.5F),
+                  iconSize, tone);
+        x += iconSize + m_ui.spacing("4");
+    }
+    drawList.PushClipRect(ImVec2(x, origin.y), ImVec2(right, origin.y + rowHeight), true);
+    m_ui.drawTextCentered(drawList, TypeRole::Body, x, origin.y, rowHeight, tone, text);
+    drawList.PopClipRect();
+    ImGui::SetCursorScreenPos(origin);
+    ImGui::InvisibleButton("##skyText", ImVec2(std::max(1.0F, right - origin.x), rowHeight));
+    UiKit::tooltip(m_ui.tr(StringId::TipSky));
+    return rowHeight + m_ui.spacing("12");
 }
 
 // --- Status bar ---------------------------------------------------------------------
@@ -1404,13 +1526,16 @@ void MainWindow::drawStatusBar() {
             m_ui.icon(drawList, Icon::Alert, ImVec2(x + iconSize * 0.5F, origin.y + height * 0.5F),
                       iconSize, warning);
             x += iconSize + labelGap;
-            m_ui.drawTextCentered(drawList, role, x, origin.y, height, warning,
-                                  m_ui.trf(StringId::StatusDropped, dropped));
+            x += m_ui.drawTextCentered(drawList, role, x, origin.y, height, warning,
+                                       m_ui.trf(StringId::StatusDropped, dropped)) +
+                 pairGap;
         }
     } else {
-        m_ui.drawTextCentered(drawList, role, x, origin.y, height, label,
-                              m_ui.tr(StringId::StatusNoReceiver));
+        x += m_ui.drawTextCentered(drawList, role, x, origin.y, height, label,
+                                   m_ui.tr(StringId::StatusNoReceiver)) +
+             pairGap;
     }
+    const float leftEnd = x;
 
     // Right: UTC first (everything in Zarescope runs on UTC), then local time.
     const auto now = std::chrono::system_clock::now();
@@ -1425,9 +1550,47 @@ void MainWindow::drawStatusBar() {
         total += m_ui.textSize(role, name).x + labelGap + m_ui.textSize(role, text).x + pairGap;
     }
     x = origin.x + width - total;
+    const float clocksStart = x;
     for (const auto& [name, text] : pairs) {
         x += m_ui.drawTextCentered(drawList, role, x, origin.y, height, label, name) + labelGap;
         x += m_ui.drawTextCentered(drawList, role, x, origin.y, height, value, text) + pairGap;
+    }
+
+    // Space weather, left of the clocks, as one more label/value pair:
+    // "Space weather  R0 S0 G0 · Kp 2.0". When disturbed, the alert icon
+    // leads the values and both turn warning (never the colour alone).
+    // Left out when it would run into the left side.
+    if (m_online.switches.spaceWeather && m_online.spaceWeather.weather) {
+        const online::SpaceWeather& weather = *m_online.spaceWeather.weather;
+        const bool disturbed = online::spaceWeatherDisturbed(weather);
+        const std::string values = std::format("R{} S{} G{} · Kp {:.1f}", weather.radioBlackout,
+                                               weather.radiation, weather.geomagnetic, weather.kp);
+        const std::string_view name = m_ui.tr(StringId::StatusSpaceWeather);
+        const float iconSize = m_ui.textSize(role, "0").y;
+        const float pairWidth = m_ui.textSize(role, name).x + labelGap +
+                                (disturbed ? iconSize + labelGap : 0.0F) +
+                                m_ui.textSize(role, values).x;
+        float sx = clocksStart - pairGap - pairWidth;
+        if (sx >= leftEnd) {
+            const float start = sx;
+            sx +=
+                m_ui.drawTextCentered(drawList, role, sx, origin.y, height, label, name) + labelGap;
+            const ImU32 tone = disturbed ? m_ui.color("warning") : value;
+            if (disturbed) {
+                m_ui.icon(drawList, Icon::Alert,
+                          ImVec2(sx + iconSize * 0.5F, origin.y + height * 0.5F), iconSize, tone);
+                sx += iconSize + labelGap;
+            }
+            m_ui.drawTextCentered(drawList, role, sx, origin.y, height, tone, values);
+            ImGui::SetCursorScreenPos(ImVec2(start, origin.y));
+            ImGui::InvisibleButton("##spaceWeather", ImVec2(pairWidth, height));
+            if (ImGui::IsItemHovered()) {
+                UiKit::tooltip(m_ui.trf(StringId::TipSpaceWeather,
+                                        m_online.spaceWeather.fetched
+                                            ? m_ui.ago(*m_online.spaceWeather.fetched)
+                                            : std::string("—")));
+            }
+        }
     }
     ImGui::EndChild();
 }
@@ -2055,11 +2218,38 @@ void MainWindow::drawSettingsPopup(ShellState& state) {
     if (ImGui::RadioButton("Română", state.language == Language::Romanian)) {
         state.language = Language::Romanian;
     }
+    if (m_services.online != nullptr) {
+        ImGui::Separator();
+        drawOnlineSettings();
+    }
     if (m_services.updates != nullptr) {
         ImGui::Separator();
         drawUpdateSettings();
     }
     ImGui::EndPopup();
+}
+
+// Settings › Online services: one checkbox per service and, under each, one
+// secondary sentence saying what it sends and whose data it is (the same
+// pattern as Updates below). Space weather and the catalog check send
+// nothing about the user and start on; the sky check sends the rounded
+// station and starts off.
+void MainWindow::drawOnlineSettings() {
+    auto secondaryText = [&](std::string_view text) {
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + kPopoverWidth);
+        ImGui::PushStyleColor(ImGuiCol_Text, m_ui.colorVec("text/secondary"));
+        ImGui::TextUnformatted(text.data(), text.data() + text.size());
+        ImGui::PopStyleColor();
+        ImGui::PopTextWrapPos();
+    };
+    ImGui::TextUnformatted(cstr(m_ui.tr(StringId::OnlineLabel)).c_str());
+    ImGui::Checkbox(cstr(m_ui.tr(StringId::OnlineSpaceWeather)).c_str(),
+                    &m_settings.onlineSpaceWeather);
+    secondaryText(m_ui.tr(StringId::OnlineSpaceWeatherNote));
+    ImGui::Checkbox(cstr(m_ui.tr(StringId::OnlineCatalog)).c_str(), &m_settings.onlineCatalogCheck);
+    secondaryText(m_ui.tr(StringId::OnlineCatalogNote));
+    ImGui::Checkbox(cstr(m_ui.tr(StringId::OnlineSky)).c_str(), &m_settings.onlineSkyCheck);
+    secondaryText(m_ui.tr(StringId::OnlineSkyNote));
 }
 
 // Settings › Updates: the daily check (off by default), what it sends, a

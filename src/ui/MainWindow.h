@@ -29,6 +29,7 @@
 #include "device/Presets.h"
 #include "device/Receiver.h"
 #include "dsp/AudioDemodulator.h"
+#include "online/OnlineService.h"
 #include "sat/SatelliteService.h"
 #include "store/Journal.h"
 #include "ui/AboutView.h"
@@ -124,6 +125,9 @@ struct MainWindowServices {
     AboutInfo about;
     // The update check (Settings › Updates, Zarescope › Check for Updates…).
     app::UpdateChecker* updates = nullptr;
+    // Space weather, the sky check and the catalog check (Settings › Online
+    // services); null when the app runs without them.
+    online::OnlineService* online = nullptr;
     // False for a run whose automatic recording was switched on by a test
     // flag (--simulate-pass): that switch isn't saved.
     bool saveAutoRecord = true;
@@ -183,6 +187,10 @@ private:
     void openDownloadPage();
     // Settings › Updates.
     void drawUpdateSettings();
+    void drawOnlineSettings();
+    // The sky check's line at the top of the Aircraft tab; returns its height.
+    float drawSkyStrip(ImVec2 origin, float width);
+    void applyAdsbPreset();
     void drawDevicePopup();
     void drawGainPopup();
     void drawClippingReadout(float width);
@@ -269,6 +277,8 @@ private:
     bool m_confirmBiasTee = false;
     float m_traceSmoothing = 0.4F;
 
+    // The online services: this frame's answers.
+    online::OnlineSnapshot m_online;
     // The update check: this frame's state, and the last outcome dismissed.
     app::UpdateStatus m_updates;
     uint64_t m_dismissedUpdate = 0;

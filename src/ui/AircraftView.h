@@ -12,23 +12,33 @@
 //
 // Selecting an aircraft in either highlights it in both. Altitude, speed and
 // distance are in the units chosen in Settings (ui/Units.h).
+//
+// With the sky check on (online/OnlineService.h), received aircraft that
+// adsb.lol also knows show their type after the callsign and their
+// registration in the tooltip, and aircraft adsb.lol sees but this station
+// doesn't receive are drawn on the radar as small grey rings: never
+// selectable, never in the table, so the two never mix.
 
 #pragma once
 
 #include "decoders/adsb/AircraftStore.h"
+#include "online/OnlineData.h"
 #include "ui/UiKit.h"
 #include "ui/Units.h"
 
 #include <cstdint>
 #include <optional>
+#include <unordered_map>
+#include <vector>
 
 namespace zarescope::ui {
 
 class AircraftView {
 public:
     // Draws into [pos, pos + size].
+    // `online` is the sky check's answer, or null when there is none.
     void draw(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::AircraftStore& store,
-              UnitSystem units);
+              UnitSystem units, const std::vector<online::NearbyAircraft>* online = nullptr);
 
 private:
     void drawTable(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::AircraftStore& store,
@@ -37,6 +47,8 @@ private:
                    UnitSystem units);
 
     std::optional<uint32_t> m_selected;
+    // This frame's sky check, by ICAO address (empty without one).
+    std::unordered_map<uint32_t, const online::NearbyAircraft*> m_online;
 };
 
 }  // namespace zarescope::ui

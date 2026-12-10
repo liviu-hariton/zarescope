@@ -12,6 +12,9 @@
 //                    north up, east right; the track solid where flown and
 //                    dotted where predicted; the satellite while it's up
 //   TLE line         where the orbits came from and how old they are
+//   SatNOGS line     (catalog check on) above it: whether SatNOGS DB lists the
+//                    catalog's downlinks as active; a warning with its icon
+//                    when one isn't, the other listed frequencies on hover
 //   automation       (M5) above the list: the "record and decode passes
 //                    automatically" switch, what it does, and whether
 //                    SatDump is installed (with the install command if not)
@@ -19,6 +22,7 @@
 #pragma once
 
 #include "app/PassAutomation.h"
+#include "online/OnlineService.h"
 #include "sat/Orbit.h"
 #include "sat/SatelliteService.h"
 #include "ui/UiKit.h"
@@ -44,7 +48,8 @@ public:
     SatelliteViewActions draw(UiKit& ui, ImVec2 pos, ImVec2 size,
                               const sat::SatelliteSnapshot& snapshot,
                               const std::vector<sat::Satellite>& catalog,
-                              const app::AutomationStatus* automation);
+                              const app::AutomationStatus* automation,
+                              const online::CatalogState* catalogCheck = nullptr);
 
 private:
     // Returns the height used.
@@ -54,6 +59,8 @@ private:
                   const std::vector<sat::Satellite>& catalog, bool willRecord);
     void drawPassList(UiKit& ui, ImVec2 pos, ImVec2 size, const sat::SatelliteSnapshot& snapshot);
     void drawPolar(UiKit& ui, ImVec2 pos, ImVec2 size, const sat::SatelliteSnapshot& snapshot);
+    // The SatNOGS comparison, one line at `pos`.
+    void drawCatalogCheck(UiKit& ui, ImVec2 pos, float width);
 
     // The selected pass (by satellite and AOS), and the propagator and
     // track computed for it.
@@ -63,6 +70,9 @@ private:
     std::vector<sat::LookAngle> m_track;
     std::optional<std::pair<uint32_t, sat::Clock::time_point>> m_trackFor;
     float m_cardHeight = 0.0F;  // measured when the card is drawn
+    // This frame's catalog and SatNOGS answer (null when the check is off).
+    const std::vector<sat::Satellite>* m_catalog = nullptr;
+    const online::CatalogState* m_catalogCheck = nullptr;
 };
 
 // "T−04:32", or "T−1:04:32" from an hour; "T+…" once the time has passed.

@@ -48,9 +48,15 @@ void arrow(ImDrawList& drawList, ImVec2 c, float size, double trackDeg, ImU32 co
 }  // namespace
 
 void AircraftView::draw(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::AircraftStore& store,
-                        UnitSystem units) {
+                        UnitSystem units, const std::vector<online::NearbyAircraft>* online) {
     if (m_selected && !store.aircraft().contains(*m_selected)) {
         m_selected.reset();
+    }
+    m_online.clear();
+    if (online != nullptr) {
+        for (const online::NearbyAircraft& plane : *online) {
+            m_online.emplace(plane.icao, &plane);
+        }
     }
     const float tableWidth = std::min(kTableMaxWidth, size.x * kTableShare);
     drawTable(ui, pos, ImVec2(tableWidth, size.y), store, units);
@@ -144,6 +150,15 @@ void AircraftView::drawTable(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::Air
         }
     };
 
+    // Nothing received yet (the radar may still show the sky check's rings).
+    if (rows.empty()) {
+        ImGui::TableNextRow(ImGuiTableRowFlags_None, rowHeight);
+        ImGui::TableSetColumnIndex(1);
+        UiKit::centreInRow(rowHeight);
+        ImGui::PushStyleColor(ImGuiCol_Text, ui.colorVec("text/secondary"));
+        ImGui::TextUnformatted(std::string(ui.tr(StringId::NoAircraftReceived)).c_str());
+        ImGui::PopStyleColor();
+    }
     for (const Aircraft* aircraft : rows) {
         const bool stale = now - aircraft->lastSeen > kStale;
         const bool selected = m_selected == aircraft->icao;
@@ -162,14 +177,36 @@ void AircraftView::drawTable(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::Air
         }
         // Callsign; the whole row selects.
         ImGui::TableSetColumnIndex(1);
+        const ImVec2 nameAt = ImGui::GetCursorScreenPos();
         ImGui::PushStyleColor(ImGuiCol_Text, ui.colorVec(stale ? "text/disabled" : "text/primary"));
         if (UiKit::rowSelectable(nameOf(*aircraft).c_str(), selected, rowHeight)) {
             m_selected = aircraft->icao;
         }
         ImGui::PopStyleColor();
+        // What adsb.lol knows about it: the type after the callsign, the
+        // registration in the tooltip.
+        const auto known = m_online.find(aircraft->icao);
+        const online::NearbyAircraft* plane = known == m_online.end() ? nullptr : known->second;
+        if (plane != nullptr && !plane->type.empty()) {
+            const float nameWidth = ImGui::CalcTextSize(nameOf(*aircraft).c_str()).x;
+            const auto& small = ui.face(TypeRole::MonoSmall);
+            const float lineHeight = ui.textSize(TypeRole::MonoSmall, plane->type).y;
+            ImGui::GetWindowDrawList()->AddText(
+                small.font, small.sizePx,
+                ImVec2(nameAt.x + nameWidth + ui.spacing("8"),
+                       nameAt.y + UiKit::rowTextOffset(rowHeight, lineHeight)),
+                ui.color(stale ? "text/disabled" : "text/secondary"), plane->type.c_str());
+        }
         if (ImGui::IsItemHovered()) {
-            ImGui::SetTooltip("ICAO %s · %llu", icaoText(aircraft->icao).c_str(),
-                              static_cast<unsigned long long>(aircraft->messages));
+            std::string tip = "ICAO " + icaoText(aircraft->icao);
+            if (plane != nullptr && !plane->registration.empty()) {
+                tip += " · " + plane->registration;
+            }
+            if (plane != nullptr && !plane->type.empty()) {
+                tip += " · " + plane->type;
+            }
+            tip += " · " + std::to_string(aircraft->messages);
+            ImGui::SetTooltip("%s", tip.c_str());
         }
         ImGui::TableSetColumnIndex(2);
         if (aircraft->altitudeFt) {
@@ -218,6 +255,12 @@ void AircraftView::drawRadar(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::Air
     for (const auto& [icao, aircraft] : store.aircraft()) {
         if (aircraft.position) {
             farthest = std::max(farthest, adsb::distanceKm(*station, *aircraft.position));
+        }
+    }
+    // The sky check's aircraft count too, so the grey rings fit.
+    for (const auto& [icao, plane] : m_online) {
+        if (plane->position && !store.aircraft().contains(icao)) {
+            farthest = std::max(farthest, adsb::distanceKm(*station, *plane->position));
         }
     }
     double rangeUnits = ranges.back();
@@ -272,6 +315,27 @@ void AircraftView::drawRadar(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::Air
     std::optional<uint32_t> hovered;
     float hoveredDistance = kPickRadius;
     drawList.PushClipRect(pos, max, true);
+
+    // First, under everything: what adsb.lol sees and this station doesn't.
+    // A small ring in text/disabled, no label (busy airspace holds dozens;
+    // the tooltip names each): present, never competing with what was
+    // received. Not selectable.
+    const ImU32 ghost = ui.color("text/disabled");
+    const online::NearbyAircraft* hoveredGhost = nullptr;
+    float ghostDistance = kPickRadius;
+    for (const auto& [icao, plane] : m_online) {
+        if (!plane->position || plane->onGround || store.aircraft().contains(icao)) {
+            continue;
+        }
+        const ImVec2 at = project(*plane->position);
+        drawList.AddCircle(at, 3.5F, ghost, 0, ui.border());
+        const float d = std::hypot(mouse.x - at.x, mouse.y - at.y);
+        if (d < ghostDistance) {
+            ghostDistance = d;
+            hoveredGhost = plane;
+        }
+    }
+
     for (const auto& [icao, aircraft] : store.aircraft()) {
         if (!aircraft.position) {
             continue;
@@ -317,6 +381,20 @@ void AircraftView::drawRadar(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::Air
     ImGui::InvisibleButton("##radar", size);
     if (ImGui::IsItemClicked(ImGuiMouseButton_Left)) {
         m_selected = hovered;
+    }
+    // A grey ring says what it is, unless a received aircraft is under the mouse.
+    if (!hovered && hoveredGhost != nullptr && ImGui::IsItemHovered()) {
+        std::string name =
+            hoveredGhost->callsign.empty() ? icaoText(hoveredGhost->icao) : hoveredGhost->callsign;
+        if (!hoveredGhost->type.empty()) {
+            name += " · " + hoveredGhost->type;
+        }
+        if (hoveredGhost->altitudeFt) {
+            const Measurement altitude = formatAltitude(*hoveredGhost->altitudeFt, units);
+            name += " · " + altitude.value + " " + std::string(altitude.unit);
+        }
+        const std::string tip = ui.trf(StringId::TipOnlineAircraft, name);
+        ImGui::SetTooltip("%s", tip.c_str());
     }
 }
 

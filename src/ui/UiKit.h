@@ -20,6 +20,7 @@
 
 #include <imgui.h>
 
+#include <chrono>
 #include <string>
 #include <string_view>
 
@@ -63,6 +64,8 @@ public:
     [[nodiscard]] std::string trf(StringId id, Args&&... args) const {
         return textf(id, m_language, std::forward<Args>(args)...);
     }
+    // How long ago `when` was, in words: "just now", "12 min ago", "3 h ago".
+    [[nodiscard]] std::string ago(std::chrono::system_clock::time_point when) const;
     [[nodiscard]] const Typography::Face& face(TypeRole role) const {
         return m_typography.face(role);
     }

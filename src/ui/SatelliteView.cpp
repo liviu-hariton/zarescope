@@ -67,8 +67,11 @@ std::string formatCountdown(seconds remaining) {
 SatelliteViewActions SatelliteView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
                                          const sat::SatelliteSnapshot& snapshot,
                                          const std::vector<sat::Satellite>& catalog,
-                                         const app::AutomationStatus* automation) {
+                                         const app::AutomationStatus* automation,
+                                         const online::CatalogState* catalogCheck) {
     SatelliteViewActions actions;
+    m_catalog = &catalog;
+    m_catalogCheck = catalogCheck;
     ImDrawList& drawList = *ImGui::GetWindowDrawList();
     const float measure = std::min(kMeasurePx, size.x);
     auto message = [&](std::string_view text) {
@@ -309,7 +312,11 @@ void SatelliteView::drawCard(UiKit& ui, ImVec2 pos, float width, const sat::Plan
 void SatelliteView::drawPassList(UiKit& ui, ImVec2 pos, ImVec2 size,
                                  const sat::SatelliteSnapshot& snapshot) {
     const auto now = Clock::now();
-    const float statusHeight = ui.textSize(TypeRole::MonoSmall, "0").y + ui.spacing("8");
+    const float lineHeight = ui.textSize(TypeRole::MonoSmall, "0").y + ui.spacing("8");
+    // The TLE line, and the SatNOGS line above it when the check has news.
+    const bool catalogLine = m_catalogCheck != nullptr && (m_catalogCheck->fetched.has_value() ||
+                                                           !m_catalogCheck->error.empty());
+    const float statusHeight = lineHeight * (catalogLine ? 2.0F : 1.0F);
 
     ImGui::SetCursorScreenPos(pos);
     constexpr ImGuiTableFlags kFlags = ImGuiTableFlags_ScrollY | ImGuiTableFlags_RowBg |
@@ -411,9 +418,75 @@ void SatelliteView::drawPassList(UiKit& ui, ImVec2 pos, ImVec2 size,
     if (!snapshot.lastError.empty()) {
         status += " · " + ui.trf(StringId::TleError, snapshot.lastError);
     }
+    if (catalogLine) {
+        drawCatalogCheck(ui, ImVec2(pos.x, pos.y + size.y - statusHeight + ui.spacing("4")),
+                         size.x);
+    }
     ui.drawText(*ImGui::GetWindowDrawList(), TypeRole::MonoSmall,
-                ImVec2(pos.x, pos.y + size.y - statusHeight + ui.spacing("4")),
+                ImVec2(pos.x, pos.y + size.y - lineHeight + ui.spacing("4")),
                 ui.color(snapshot.lastError.empty() ? "text/secondary" : "warning"), status);
+}
+
+void SatelliteView::drawCatalogCheck(UiKit& ui, ImVec2 pos, float width) {
+    ImDrawList& drawList = *ImGui::GetWindowDrawList();
+    const online::CatalogState& check = *m_catalogCheck;
+    const float lineHeight = ui.textSize(TypeRole::MonoSmall, "0").y;
+    if (check.transmitters.empty()) {
+        // Nothing fetched yet and the last try failed: say so, quietly.
+        ui.drawText(drawList, TypeRole::MonoSmall, pos, ui.color("text/secondary"),
+                    ui.trf(StringId::CatalogFailed, check.error));
+        return;
+    }
+    // Each active catalog downlink against SatNOGS.
+    std::vector<std::string> missing;
+    std::string others;
+    for (const sat::Satellite& satellite : *m_catalog) {
+        const auto listed = check.transmitters.find(satellite.noradId);
+        if (!satellite.active || listed == check.transmitters.end()) {
+            continue;
+        }
+        for (const sat::Downlink& link : satellite.downlinks) {
+            const online::DownlinkCheck result =
+                online::checkDownlink(link.frequencyHz, listed->second);
+            if (!result.listed) {
+                missing.push_back(satellite.name + " " + formatFrequency(link.frequencyHz));
+            }
+            if (!result.othersHz.empty()) {
+                std::string line = satellite.name + ":";
+                for (const int64_t hz : result.othersHz) {
+                    line += " " + formatFrequency(hz) + ",";
+                }
+                line.pop_back();
+                others += (others.empty() ? "" : "\n") + line;
+            }
+        }
+    }
+    std::string text;
+    ImU32 color = ui.color("text/secondary");
+    float x = pos.x;
+    if (missing.empty()) {
+        text = ui.trf(StringId::CatalogMatches,
+                      check.fetched ? ui.ago(*check.fetched) : std::string("—"));
+    } else {
+        // DESIGN.md §2: warning always with its icon.
+        std::string list;
+        for (const std::string& item : missing) {
+            list += (list.empty() ? "" : ", ") + item;
+        }
+        text = ui.trf(StringId::CatalogMissing, list);
+        color = ui.color("warning");
+        ui.icon(drawList, Icon::Alert, ImVec2(x + lineHeight * 0.5F, pos.y + lineHeight * 0.5F),
+                lineHeight, color);
+        x += lineHeight + ui.spacing("4");
+    }
+    drawList.PushClipRect(pos, ImVec2(pos.x + width, pos.y + lineHeight * 2.0F), true);
+    ui.drawText(drawList, TypeRole::MonoSmall, ImVec2(x, pos.y), color, text);
+    drawList.PopClipRect();
+    if (!others.empty()) {
+        ImGui::SetCursorScreenPos(pos);
+        ImGui::InvisibleButton("##catalogCheck", ImVec2(std::max(1.0F, width), lineHeight));
+        UiKit::tooltip(ui.trf(StringId::TipCatalogOthers, others));
+    }
 }
 
 void SatelliteView::drawPolar(UiKit& ui, ImVec2 pos, ImVec2 size,

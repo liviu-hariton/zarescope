@@ -10,6 +10,7 @@
 #include "device/Presets.h"
 #include "device/Receiver.h"
 #include "net/HttpGet.h"
+#include "online/OnlineService.h"
 #include "platform/AppMenu.h"
 #include "platform/AppPaths.h"
 #include "platform/Desktop.h"
@@ -197,6 +198,8 @@ struct App::State {
     std::unique_ptr<store::JournalService> journal;
     // The update check's worker; the window only reads its status.
     std::unique_ptr<UpdateChecker> updates;
+    // Space weather, the sky check and the catalog check (their own worker).
+    std::unique_ptr<online::OnlineService> online;
     // Answers "use my current location"; goes before the window, whose
     // callback it may still call (with "cancelled").
     std::unique_ptr<platform::LocationFinder> locationFinder;
@@ -404,6 +407,27 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
         services.satellites = s.satellites.get();
     } else {
         std::fprintf(stderr, "%s\n", error.c_str());
+    }
+    // The online services (Settings › Online services): the catalog's active
+    // satellites for the SatNOGS comparison, the same User-Agent as above.
+    {
+        online::OnlineService::Options options;
+        options.cacheDir = dataRoot / "online_cache";
+        if (s.satellites != nullptr) {
+            for (const sat::Satellite& satellite : s.satellites->catalog()) {
+                if (satellite.active) {
+                    options.noradIds.push_back(satellite.noradId);
+                }
+            }
+        }
+        options.switches = {.spaceWeather = settings.onlineSpaceWeather,
+                            .catalogCheck = settings.onlineCatalogCheck,
+                            .skyCheck = settings.onlineSkyCheck};
+        options.fetch = [userAgent](const std::string& url, std::string& error) {
+            return net::httpGet(url, userAgent, online::OnlineService::kMaxAnswerBytes, error);
+        };
+        s.online = std::make_unique<online::OnlineService>(std::move(options));
+        services.online = s.online.get();
     }
     services.notify = [](const std::string& title, const std::string& body) {
         platform::notify(title, body);
