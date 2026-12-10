@@ -30,28 +30,6 @@ double channelRateTarget(DemodMode mode, double bandwidthHz) {
     return 48'000.0;
 }
 
-// Splits a total decimation into stages of at most 8, largest first, so
-// each stage's filter stays short.
-std::vector<size_t> decimationStages(size_t total) {
-    std::vector<size_t> stages;
-    while (total > 1) {
-        size_t factor = 1;
-        for (size_t f = 8; f >= 2; --f) {
-            if (total % f == 0) {
-                factor = f;
-                break;
-            }
-        }
-        if (factor == 1) {
-            // A prime above 8: take it whole.
-            factor = total;
-        }
-        stages.push_back(factor);
-        total /= factor;
-    }
-    return stages;
-}
-
 }  // namespace
 
 double defaultBandwidthHz(DemodMode mode) {

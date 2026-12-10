@@ -28,6 +28,7 @@
 #include "device/SampleSource.h"
 #include "dsp/AudioDemodulator.h"
 #include "dsp/BandSurvey.h"
+#include "dsp/IqTap.h"
 #include "dsp/SpscSlots.h"
 #include "dsp/TripleBuffer.h"
 
@@ -102,6 +103,25 @@ struct ReceiverStatus {
     bool adsbActive = false;
     uint64_t adsbMessages = 0;
     uint64_t adsbRejected = 0;
+    // The IQ tap (setTap): its frequency lies inside the capture and the
+    // slices flow; slices dropped because nobody drained them in time.
+    bool tapActive = false;
+    uint64_t tapDropped = 0;
+};
+
+// True when the IQ tap can cut its slice around `frequencyHz` from a capture
+// centred on `centerFrequencyHz`: the slice (±125 kHz) stays within 40 % of
+// the sample rate each side of the centre, clear of the band edges where the
+// stick's own filter rolls off.
+[[nodiscard]] bool tapFits(int64_t frequencyHz, int64_t centerFrequencyHz, uint32_t sampleRateSps);
+
+// A slice of the capture from the IQ tap: about 250 kS/s of cu8 centred on
+// the tap's frequency.
+struct TapBlock {
+    std::vector<uint8_t> bytes;  // capacity kBlockBytes
+    uint32_t sampleRateSps = 0;
+    int64_t frequencyHz = 0;
+    std::chrono::system_clock::time_point timeUtc;
 };
 
 // One hop of a band survey: the averaged spectrum at one centre.
@@ -155,6 +175,12 @@ public:
     void startSurvey(const dsp::SurveyConfig& config);
     void stopSurvey();
 
+    // The IQ tap (the scanner's devices, fed to rtl_433): a narrow slice
+    // around `frequencyHz`, whenever it lies well inside the capture and no
+    // survey runs; it pauses by itself while the receiver is tuned away.
+    // 0 stops it. Any thread.
+    void setTap(int64_t frequencyHz);
+
     // Starts recording what is being received into `folder`. False when
     // nothing is running or a recording is still finishing. `expectedBytes`
     // (optional) is checked against the free disk space (IqRecorder::start).
@@ -179,6 +205,11 @@ public:
 
     // Calls `visit` for every ADS-B message decoded since the last call.
     size_t drainAdsb(const std::function<void(const AdsbMessage&)>& visit);
+
+    // Calls `visit` for every tap slice since the last call. Unlike the
+    // other results, one consumer thread of the caller's choice (the
+    // rtl_433 feeder) drains it, never two.
+    size_t drainTap(const std::function<void(const TapBlock&)>& visit);
 
     // For tests: blocks until the control thread has run every command
     // posted so far.
@@ -278,6 +309,12 @@ private:
     std::atomic<uint64_t> m_adsbMessages{0};
     std::atomic<uint64_t> m_adsbRejected{0};
     std::atomic<bool> m_squelchOpen{false};
+
+    // The IQ tap: its frequency (0 = off) → DSP thread → its consumer.
+    std::atomic<int64_t> m_tapHz{0};
+    dsp::SpscSlots<TapBlock> m_tap;
+    std::atomic<bool> m_tapActive{false};
+    std::atomic<uint64_t> m_tapDropped{0};
 
     // Status, written by the control thread.
     mutable std::mutex m_statusMutex;

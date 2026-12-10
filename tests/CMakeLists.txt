@@ -26,6 +26,7 @@ add_executable(zarescope_tests
     test_sat.cpp
     test_scanner.cpp
     test_channel_watch.cpp
+    test_devices.cpp
     test_typography.cpp
     test_ui_format.cpp
     test_strings_clock.cpp

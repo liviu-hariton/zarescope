@@ -45,6 +45,10 @@ std::vector<float> designLowPass(double cutoffHz, double sampleRateHz, size_t ta
 // (about 5.5 · fs / Δf), odd, clamped to [15, maxTaps].
 size_t tapsForTransition(double transitionHz, double sampleRateHz, size_t maxTaps = 255);
 
+// Splits a total decimation into stages of at most 8, largest first, so
+// each stage's filter stays short (a prime above 8 is taken whole).
+std::vector<size_t> decimationStages(size_t total);
+
 // An FIR low-pass that keeps one output in `decimation`. Works on complex or
 // real samples (T = Complex or float); the taps are real.
 template <typename T>

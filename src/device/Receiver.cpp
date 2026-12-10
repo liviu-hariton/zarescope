@@ -37,17 +37,31 @@ constexpr int kSurveySettleBlocks = 3;
 constexpr size_t kSurveySamplesPerHop = 65'536;
 constexpr size_t kSurveySlots = 64;
 
+// Tap slices queued: about 3.5 s of blocks, for the feeder to catch up.
+constexpr size_t kTapSlots = 128;
+// The tap's frequency must lie this far inside the capture's edge (in
+// shares of the sample rate): its slice is ±125 kHz around it.
+constexpr double kTapUsableHalf = 0.4;
+
+void reserveTap(TapBlock& block) { block.bytes.reserve(kBlockBytes); }
 void reserveRow(SpectrumRow& row) { row.dbfs.reserve(kMaxFftSize); }
 void reserveStep(SurveyStep& step) { step.dbfs.reserve(kMaxSurveyFftSize); }
 
 }  // namespace
+
+bool tapFits(int64_t frequencyHz, int64_t centerFrequencyHz, uint32_t sampleRateSps) {
+    const auto offset = static_cast<double>(frequencyHz - centerFrequencyHz);
+    return sampleRateSps > 0 &&
+           std::abs(offset) <= kTapUsableHalf * sampleRateSps - dsp::IqTap::kTargetRateSps / 2.0;
+}
 
 Receiver::Receiver()
     : m_blocks(makeBlockQueue()),
       m_surveySteps(kSurveySlots, reserveStep),
       m_rows(kRowSlots, reserveRow),
       m_trace(reserveRow),
-      m_adsb(kAdsbSlots) {
+      m_adsb(kAdsbSlots),
+      m_tap(kTapSlots, reserveTap) {
     m_control = std::thread([this] { controlLoop(); });
 }
 
@@ -343,6 +357,8 @@ ReceiverStatus Receiver::status() const {
     status.adsbActive = m_adsbActive.load(std::memory_order_relaxed);
     status.adsbMessages = m_adsbMessages.load(std::memory_order_relaxed);
     status.adsbRejected = m_adsbRejected.load(std::memory_order_relaxed);
+    status.tapActive = m_tapActive.load(std::memory_order_relaxed);
+    status.tapDropped = m_tapDropped.load(std::memory_order_relaxed);
     return status;
 }
 
@@ -368,6 +384,20 @@ size_t Receiver::drainAdsb(const std::function<void(const AdsbMessage&)>& visit)
     while (AdsbMessage* message = m_adsb.beginRead()) {
         visit(*message);
         m_adsb.commitRead();
+        ++count;
+    }
+    return count;
+}
+
+void Receiver::setTap(int64_t frequencyHz) {
+    m_tapHz.store(frequencyHz, std::memory_order_relaxed);
+}
+
+size_t Receiver::drainTap(const std::function<void(const TapBlock&)>& visit) {
+    size_t count = 0;
+    while (TapBlock* block = m_tap.beginRead()) {
+        visit(*block);
+        m_tap.commitRead();
         ++count;
     }
     return count;
@@ -662,6 +692,9 @@ void Receiver::dspLoop() {
     size_t surveyFft = 0;
     int settle = 0;
 
+    // The IQ tap (reconfigured, allocating, only when the rate changes).
+    dsp::IqTap tap;
+
     while (m_dspRunning.load(std::memory_order_acquire)) {
         if (m_fftSize.load(std::memory_order_relaxed) != fftSize) {
             fftSize = m_fftSize.load();
@@ -728,6 +761,7 @@ void Receiver::dspLoop() {
                     m_surveyDoneSerial.store(serial, std::memory_order_release);
                 }
             }
+            m_tapActive.store(false, std::memory_order_relaxed);
             m_blocks.commitRead();
             continue;
         }
@@ -780,6 +814,28 @@ void Receiver::dspLoop() {
             m_adsbRejected.store(adsbDemodulator.rejected(), std::memory_order_relaxed);
         }
 
+        // The IQ tap, while its frequency is well inside the capture.
+        const int64_t tapHz = m_tapHz.load(std::memory_order_relaxed);
+        bool tapActive = false;
+        if (tapHz != 0 && tapFits(tapHz, center, rate)) {
+            tapActive = true;
+            if (tap.inputRateSps() != rate) {
+                tap.configure(rate, kBlockBytes);
+            }
+            tap.setOffset(static_cast<double>(tapHz - center));
+            if (TapBlock* slice = m_tap.beginWrite()) {
+                slice->bytes.resize(std::min(tap.maxOutputBytes(block->bytes.size()), kBlockBytes));
+                slice->bytes.resize(tap.process(block->bytes, slice->bytes));
+                slice->sampleRateSps = tap.outputRateSps();
+                slice->frequencyHz = tapHz;
+                slice->timeUtc = block->firstSampleUtc;
+                m_tap.commitWrite();
+            } else {
+                m_tapDropped.fetch_add(1, std::memory_order_relaxed);
+            }
+        }
+        m_tapActive.store(tapActive, std::memory_order_relaxed);
+
         if (demodReady) {
             const size_t n = demodulator.process(block->bytes, audioBuffer);
             m_audio->ring().write(std::span<const float>(audioBuffer.data(), n));
@@ -788,6 +844,7 @@ void Receiver::dspLoop() {
         }
         m_blocks.commitRead();
     }
+    m_tapActive.store(false, std::memory_order_relaxed);  // no source, no slices
 }
 
 }  // namespace zarescope::device

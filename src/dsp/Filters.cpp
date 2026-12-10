@@ -63,6 +63,26 @@ size_t tapsForTransition(double transitionHz, double sampleRateHz, size_t maxTap
 
 // --- DecimatingFir --------------------------------------------------------------
 
+std::vector<size_t> decimationStages(size_t total) {
+    std::vector<size_t> stages;
+    while (total > 1) {
+        size_t factor = 1;
+        for (size_t f = 8; f >= 2; --f) {
+            if (total % f == 0) {
+                factor = f;
+                break;
+            }
+        }
+        if (factor == 1) {
+            // A prime above 8: take it whole.
+            factor = total;
+        }
+        stages.push_back(factor);
+        total /= factor;
+    }
+    return stages;
+}
+
 template <typename T>
 DecimatingFir<T>::DecimatingFir(std::vector<float> taps, size_t decimation)
     : m_taps(std::move(taps)),

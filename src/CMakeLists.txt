@@ -10,7 +10,7 @@
 #   zarescope_online    space weather, sky check, catalog check → zarescope_adsb,
 #                                                  zarescope_device (timestamps)
 #   zarescope_os        running external programs (POSIX), tool locations
-#   zarescope_integrations  SatDump runner     → zarescope_os
+#   zarescope_integrations  SatDump, rtl_433    → zarescope_os
 #   zarescope_store     the journal (SQLite)     → SQLite (system)
 #   zarescope_appcore   pass automation, settings, update check
 #                                                → zarescope_device, zarescope_sat,
@@ -29,6 +29,7 @@ add_library(zarescope_dsp STATIC
     dsp/ClipMeter.cpp
     dsp/Filters.cpp
     dsp/IqConvert.cpp
+    dsp/IqTap.cpp
     dsp/KissFftEngine.cpp
     dsp/SignalGenerator.cpp
     dsp/SpectrumAnalyzer.cpp
@@ -113,6 +114,7 @@ target_include_directories(zarescope_os PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 zarescope_set_warnings(zarescope_os)
 
 add_library(zarescope_integrations STATIC
+    integrations/Rtl433Runner.cpp
     integrations/SatDumpRunner.cpp)
 target_include_directories(zarescope_integrations PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(zarescope_integrations
