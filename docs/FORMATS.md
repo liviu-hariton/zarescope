@@ -144,6 +144,23 @@ A satellite is recorded automatically when it is `active`, has a downlink with m
 
 A damaged file is ignored, and the TLE is fetched again.
 
+## Online service cache (written and read)
+
+`~/Library/Application Support/Zarescope/online_cache/space_weather.json` and `…/satnogs.json`, written by `src/online/OnlineService` (atomically, `.tmp` then rename):
+
+```json
+{
+ "zarescopeOnlineCache": 1,
+ "fetchedUtc": "2026-12-10T20:43:06.000Z",
+ "bodies": { "scales": "{…noaa-scales.json…}", "kp": "[…noaa-planetary-k-index.json…]" }
+}
+```
+
+- **`fetchedUtc`.** When the answers arrived. It decides the next request (space weather after 30 minutes, SatNOGS after 24 hours) and the age the UI shows.
+- **`bodies`.** The services' answers as received, by name: `scales` and `kp` for space weather; the NORAD id (`"59051"`) for each satellite's SatNOGS transmitter list.
+
+A damaged or unknown file is ignored and fetched again. The sky check (adsb.lol) is never cached: it is about now.
+
 ## Pass products (written)
 
 One folder per pass in `~/Library/Application Support/Zarescope/products/`, named by AOS (UTC) and satellite: `2026-11-12_0330Z_Meteor-M_N2-4/`.
@@ -200,7 +217,10 @@ The baseband recording (in `recordings/`, the usual `.cu8` + sidecar) is deleted
   "discoverySeen": true,
   "checkUpdates": false,
   "updateCheckedUtc": "2026-11-12T14:56:31.000Z",
-  "latestVersion": "0.11.0"
+  "latestVersion": "0.11.0",
+  "onlineSpaceWeather": true,
+  "onlineCatalogCheck": true,
+  "onlineSkyCheck": false
 }
 ```
 
@@ -221,6 +241,9 @@ The baseband recording (in `recordings/`, the usual `.cu8` + sidecar) is deleted
 | `checkUpdates` | the daily update check is on (off by default) |
 | `updateCheckedUtc` | when an update check last got through, UTC; empty = never |
 | `latestVersion` | the newest version zarescope.eu announced, `x.y.z`; empty = none known |
+| `onlineSpaceWeather` | fetch NOAA space weather (on by default; sends nothing about the user) |
+| `onlineCatalogCheck` | compare the catalog with SatNOGS DB (on by default; sends only the catalog's NORAD ids) |
+| `onlineSkyCheck` | ask adsb.lol what is flying near the station (off by default; sends the station rounded to 0.1°) |
 
 Unknown keys are ignored; a missing or invalid value keeps its default.
 

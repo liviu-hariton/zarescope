@@ -459,3 +459,19 @@ Architecture choices and notable trade-offs, newest last. Each entry gives the d
   - Automatic (tuner AGC) for ADS-B: it worked in this test, but it chases strong nearby signals and gives no fixed level to compare across sessions.
   - A fixed gain value in `presets.json`: the gain steps differ between tuners, and "highest" means the same thing on all of them.
   - Leaving the highest gain in place after ADS-B: it overloads the converter near FM stations, which is where the user goes next.
+
+## 2026-12-10 — Online services: space weather, sky check, catalog check
+
+- **Decision.** Three free online services, each with its own switch in Settings › Online services, all through `src/online/` (pure parsers + `OnlineService`, one worker thread per service, the download handed in):
+  - **Space weather** (NOAA SWPC, on by default). `noaa-scales.json` (current R/S/G) and the planetary Kp, at most every 30 minutes, cached on disk. The status bar shows `Space weather R0 S0 G0 · Kp 2.0`; when any scale is 1 or more, or Kp is 5 or more, the alert icon leads the values and both turn warning. The tooltip explains each letter and says what it means for reception.
+  - **Catalog check** (SatNOGS DB, on by default). Once a day, the transmitters of each active catalog satellite. The Satellites tab says whether SatNOGS lists each catalog downlink as alive and active (within 5 kHz); if not, a warning with its icon. Other frequencies in the same band are in the tooltip. **It never changes the catalog**: SatNOGS lists 137.1 and 137.9 MHz, 72k and 80k, all as active for both Meteor-M N2-3 and N2-4, so it can't tell which one is in use.
+  - **Sky check** (adsb.lol, off by default). While the Aircraft tab is open, every 5 minutes (or "Check now", at most every 30 s): the aircraft within 100 NM of the station. The station is rounded to 0.1° before it is sent. The Aircraft tab says how many adsb.lol sees and how many of those are received; aircraft only adsb.lol sees are small grey rings on the radar (no labels, a tooltip names each; never in the table, never selectable); received aircraft get their type after the callsign and their registration in the tooltip.
+  - **Attribution** next to the data and in About (ODbL, CC BY-SA 4.0).
+- **Why.** The second live ADS-B attempt ended in "is nothing flying, or is it my antenna?", answered only by opening Flightradar24. The sky check answers it inside the app, and gives every received aircraft a type and registration without bundling an aircraft database. Space weather explains HF days now that the V4 receives HF. The catalog check flags a Meteor frequency change before a pass is wasted.
+- **Rejected.**
+  - Callsign → route (planned as step 3): adsb.lol's `/api/0/routeset` answers 201 with an empty body. adsb.im's works, but its terms aren't published; its error message asks for plain `http://` and a contact in the User-Agent, and `net::httpGet` is HTTPS-only by design. Left out until a documented source exists.
+  - A bundled aircraft database (tar1090-db / Mictronics): no licence found, so it can't be redistributed in a GPL app. The sky check's `r`/`t` fields cover the aircraft that matter.
+  - OpenSky Network: needs an account (OAuth) and is research/non-commercial only.
+  - Updating the catalog from SatNOGS automatically: see above; the catalog stays the single source of frequencies (CLAUDE.md §5 M4).
+  - The sky check on by default: it sends a location, so it waits for the user.
+  - One shared worker: SatNOGS took over 30 s to answer during testing and held up the sky check.

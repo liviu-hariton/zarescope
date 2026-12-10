@@ -232,3 +232,11 @@ From top to bottom:
 - **Settings › Updates** (the last section): the daily-check checkbox, one secondary sentence on what is sent, then the state (the newer version in accent, or when the last check ran), then the actions: Download first when there is something to download, then Check now ("Checking…" and disabled while one runs).
 - **About:** under the build line, "Version 0.11.0 is available." in accent, and a secondary Download button on its own row (the 400-px column can't hold three buttons in Romanian).
 
+## 13. Online services (added 2026-12-10)
+
+- **Status bar, space weather:** one more label/value pair, left of the clocks, in the bar's mono/small type: `Space weather` (text/secondary) `R0 S0 G0 · Kp 2.0` (text/primary). Disturbed (any scale ≥ 1 or Kp ≥ 5): the alert icon leads the values and both use warning. Left out when it would reach the left side. The tooltip (with the usual delay) explains R, S, G and Kp in plain words, says what they mean for reception, and gives the data's age.
+- **Aircraft tab, sky check:** one row of the control height over the table and radar. Left: what adsb.lol sees and how much of it is received (Body, text/secondary); an error gets the alert icon and warning. Right: `checked 2 min ago` (mono/small, secondary), then Check now (secondary button), and Tune to ADS-B (primary) while nothing is received and the stick isn't on ADS-B. The attribution is in the row's tooltip.
+- **Radar:** aircraft only adsb.lol sees are 3.5-px rings in text/disabled, 1 px, no label (busy airspace holds dozens), drawn under the received aircraft; never selectable. The radar range grows to hold them.
+- **Table:** a received aircraft that adsb.lol knows shows its ICAO type after the callsign in mono/small, text/secondary; its registration is in the row's tooltip. An empty table says "No aircraft received yet." in its first row.
+- **Satellites tab:** a mono/small line above the TLE line. Matches: text/secondary, with when it was checked. A catalog frequency SatNOGS doesn't list as active: the alert icon and warning. The other listed frequencies are in its tooltip.
+- **Settings › Online services:** before Updates. One checkbox per service, each followed by one secondary sentence saying what it sends and whose data it is (the Updates pattern).
