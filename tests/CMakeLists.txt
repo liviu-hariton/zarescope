@@ -14,6 +14,7 @@ add_executable(zarescope_tests
     test_store.cpp
     test_adsb.cpp
     test_rds.cpp
+    test_tiles.cpp
     test_audio.cpp
     test_automation.cpp
     test_design_tokens.cpp

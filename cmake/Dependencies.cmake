@@ -86,7 +86,15 @@ FetchContent_Declare(sgp4
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     SOURCE_SUBDIR "no-cmake-here")
 
-FetchContent_MakeAvailable(glfw nlohmann_json doctest imgui implot kissfft rtlsdr miniaudio sgp4)
+# --- stb_image 2.34 (MIT or public domain) — map tiles' PNG decoding ----------
+# stb has no release tags: pinned to a commit of its master branch.
+FetchContent_Declare(stb
+    URL https://github.com/nothings/stb/archive/6b5799bae8a1fe3792691ef4b72ae26434c3e799.tar.gz
+    URL_HASH SHA256=87e9ecd2d2e0cb8fa35bf5a93ea6ca3999595ea4f0a4738ed1aac0a34cbd4da9
+    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+    SOURCE_SUBDIR "no-cmake-here")
+
+FetchContent_MakeAvailable(glfw nlohmann_json doctest imgui implot kissfft rtlsdr miniaudio sgp4 stb)
 
 # zs_imgui: the ImGui core plus the GLFW platform backend. Both are portable C++.
 add_library(zs_imgui STATIC
@@ -175,6 +183,14 @@ file(GLOB ZS_SGP4_SOURCES ${sgp4_SOURCE_DIR}/libsgp4/*.cpp)
 add_library(zs_sgp4 STATIC ${ZS_SGP4_SOURCES})
 target_include_directories(zs_sgp4 SYSTEM PUBLIC ${sgp4_SOURCE_DIR}/libsgp4)
 target_compile_options(zs_sgp4 PRIVATE -w)
+
+# zs_stb_image: PNG only (the map tiles), from memory, never from files.
+file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/zs_stb_image.c
+    "#define STB_IMAGE_IMPLEMENTATION\n#define STBI_ONLY_PNG\n#define STBI_NO_STDIO\n#include <stb_image.h>\n")
+add_library(zs_stb_image STATIC ${CMAKE_CURRENT_BINARY_DIR}/zs_stb_image.c)
+target_include_directories(zs_stb_image SYSTEM PUBLIC ${stb_SOURCE_DIR})
+target_compile_definitions(zs_stb_image PUBLIC STBI_ONLY_PNG STBI_NO_STDIO)
+target_compile_options(zs_stb_image PRIVATE -w)
 
 # --- libcurl (the system's) — TLE downloads from CelesTrak --------------------
 # Part of macOS; on Linux and Windows a system or vcpkg package.

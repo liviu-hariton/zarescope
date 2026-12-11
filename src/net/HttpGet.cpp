@@ -4,6 +4,9 @@
 
 #include <curl/curl.h>
 
+#include <algorithm>
+#include <cctype>
+
 namespace zarescope::net {
 
 namespace {
@@ -37,7 +40,48 @@ struct Request {
     // For a POST: the body and its type; empty contentType = GET.
     const std::string* body = nullptr;
     std::string contentType;
+    // For a conditional GET: the validators (either may be empty), and where
+    // the answer's headers go. 304 then counts as an answer.
+    HttpAnswer* answer = nullptr;
+    std::string ifNoneMatch;
+    std::string ifModifiedSince;
 };
+
+// Keeps the headers a cache needs. libcurl calls this once per header line,
+// for every answer along the redirects: a new status line starts afresh.
+size_t collectHeader(char* data, size_t size, size_t count, void* user) {
+    auto* answer = static_cast<HttpAnswer*>(user);
+    const size_t bytes = size * count;
+    std::string line(data, bytes);
+    while (!line.empty() && (line.back() == '\r' || line.back() == '\n')) {
+        line.pop_back();
+    }
+    if (line.starts_with("HTTP/")) {
+        *answer = HttpAnswer{};
+        return bytes;
+    }
+    const auto colon = line.find(':');
+    if (colon == std::string::npos) {
+        return bytes;
+    }
+    std::string name = line.substr(0, colon);
+    std::ranges::transform(name, name.begin(),
+                           [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    std::string value = line.substr(colon + 1);
+    value.erase(0, value.find_first_not_of(" \t"));
+    if (name == "etag") {
+        answer->etag = value;
+    } else if (name == "last-modified") {
+        answer->lastModified = value;
+    } else if (name == "cache-control") {
+        answer->cacheControl = value;
+    } else if (name == "expires") {
+        answer->expires = value;
+    } else if (name == "date") {
+        answer->date = value;
+    }
+    return bytes;
+}
 
 std::optional<std::string> perform(const Request& request, std::string& error) {
     CURL* curl = curl_easy_init();
@@ -63,6 +107,18 @@ std::optional<std::string> perform(const Request& request, std::string& error) {
     curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, collect);
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &sink);
     curl_slist* headers = nullptr;
+    if (request.answer != nullptr) {
+        curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, collectHeader);
+        curl_easy_setopt(curl, CURLOPT_HEADERDATA, request.answer);
+        if (!request.ifNoneMatch.empty()) {
+            headers = curl_slist_append(headers, ("If-None-Match: " + request.ifNoneMatch).c_str());
+        }
+        if (!request.ifModifiedSince.empty()) {
+            headers = curl_slist_append(headers,
+                                        ("If-Modified-Since: " + request.ifModifiedSince).c_str());
+        }
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    }
     if (request.body != nullptr) {
         headers = curl_slist_append(headers, ("Content-Type: " + request.contentType).c_str());
         curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
@@ -83,7 +139,12 @@ std::optional<std::string> perform(const Request& request, std::string& error) {
         error = curl_easy_strerror(result);
         return std::nullopt;
     }
-    // A file:// read has no HTTP status (0); a web answer must be 200.
+    // A file:// read has no HTTP status (0); a web answer must be 200 (or
+    // 304 to a conditional GET).
+    if (request.answer != nullptr && status == 304) {
+        request.answer->status = status;
+        return std::string();
+    }
     if (status != 200 && !(request.scheme == Scheme::AllowFile && status == 0)) {
         error = "the server answered HTTP " + std::to_string(status);
         return std::nullopt;
@@ -112,6 +173,30 @@ std::optional<std::string> httpPost(const std::string& url, const std::string& u
                            .body = &body,
                            .contentType = contentType},
                    error);
+}
+
+std::optional<HttpAnswer> httpGetConditional(const std::string& url, const std::string& userAgent,
+                                             size_t maxBytes, const std::string& etag,
+                                             const std::string& lastModified, std::string& error) {
+    HttpAnswer answer;
+    auto body = perform(Request{.url = url,
+                                .userAgent = userAgent,
+                                .maxBytes = maxBytes,
+                                .scheme = Scheme::HttpsOnly,
+                                .body = nullptr,
+                                .contentType = {},
+                                .answer = &answer,
+                                .ifNoneMatch = etag,
+                                .ifModifiedSince = lastModified},
+                        error);
+    if (!body) {
+        return std::nullopt;
+    }
+    if (answer.status != 304) {
+        answer.status = 200;
+        answer.body = std::move(*body);
+    }
+    return answer;
 }
 
 }  // namespace zarescope::net

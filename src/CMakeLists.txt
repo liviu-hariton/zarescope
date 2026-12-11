@@ -8,7 +8,7 @@
 #   zarescope_rds       RDS (FM station data)    → zarescope_dsp
 #   zarescope_net       small HTTPS downloads    → libcurl (system)
 #   zarescope_sat       catalog, TLE, SGP4, passes, pass scheduler → sgp4, zarescope_net
-#   zarescope_online    space weather, sky check, catalog check → zarescope_adsb,
+#   zarescope_online    space weather, sky check, catalog check, map tiles → zarescope_adsb,
 #                                                  zarescope_device (timestamps)
 #   zarescope_os        running external programs (POSIX), tool locations
 #   zarescope_integrations  SatDump, rtl_433    → zarescope_os
@@ -94,11 +94,13 @@ zarescope_set_warnings(zarescope_net)
 # the app, a fake in the tests).
 add_library(zarescope_online STATIC
     online/OnlineData.cpp
-    online/OnlineService.cpp)
+    online/OnlineService.cpp
+    online/Tiles.cpp
+    online/TileService.cpp)
 target_include_directories(zarescope_online PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
 target_link_libraries(zarescope_online
     PUBLIC zarescope_adsb
-    PRIVATE zarescope_device nlohmann_json::nlohmann_json)
+    PRIVATE zarescope_device nlohmann_json::nlohmann_json zs_stb_image)
 zarescope_set_warnings(zarescope_online)
 
 add_library(zarescope_sat STATIC

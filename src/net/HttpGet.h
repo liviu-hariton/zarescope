@@ -42,4 +42,21 @@ std::optional<std::string> httpPost(const std::string& url, const std::string& u
                                     size_t maxBytes, std::string& error,
                                     Scheme scheme = Scheme::HttpsOnly);
 
+// A GET that may answer "not modified": sends If-None-Match and
+// If-Modified-Since when given (RFC 9110 §13), and returns the status (200 or
+// 304), the body and the headers a cache needs. HTTPS only. Any other status
+// is a failure, as for httpGet.
+struct HttpAnswer {
+    long status = 0;
+    std::string body;
+    std::string etag;
+    std::string lastModified;
+    std::string cacheControl;
+    std::string expires;
+    std::string date;
+};
+std::optional<HttpAnswer> httpGetConditional(const std::string& url, const std::string& userAgent,
+                                             size_t maxBytes, const std::string& etag,
+                                             const std::string& lastModified, std::string& error);
+
 }  // namespace zarescope::net
