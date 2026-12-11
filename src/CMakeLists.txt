@@ -46,6 +46,7 @@ target_link_libraries(zarescope_audio PRIVATE zs_miniaudio)
 zarescope_set_warnings(zarescope_audio)
 
 add_library(zarescope_device STATIC
+    device/Antenna.cpp
     device/BandPlan.cpp
     device/ChannelLists.cpp
     device/DeviceArbiter.cpp
@@ -161,6 +162,7 @@ add_library(zarescope_ui STATIC
     ui/theme/ImGuiTheme.cpp
     ui/AboutView.cpp
     ui/AircraftView.cpp
+    ui/AntennaPanel.cpp
     ui/AppMenuModel.cpp
     ui/ChannelView.cpp
     ui/DeviceView.cpp

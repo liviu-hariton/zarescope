@@ -35,6 +35,9 @@ struct Satellite {
     std::string satdumpPipeline;
     std::vector<std::string> satdumpArgs;
     uint32_t recordSampleRateSps = 0;
+    // The antenna types that suit this satellite (resources/antenna_types.json
+    // ids, e.g. "qfh", "v-dipole"). Empty: the connected antenna isn't checked.
+    std::vector<std::string> antennaTypes;
 };
 
 std::optional<std::vector<Satellite>> parseCatalog(std::string_view json, std::string& error);

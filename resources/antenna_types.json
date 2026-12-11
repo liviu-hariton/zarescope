@@ -1,0 +1,65 @@
+{
+  "zarescopeAntennaTypes": 1,
+  "types": [
+    {
+      "id": "discone",
+      "name": { "en": "Discone", "ro": "Discone" },
+      "note": {
+        "en": "Wideband and vertical: the base antenna for the spectrum, listening and the scanner. It hears least straight overhead, so it is a poor choice for satellites.",
+        "ro": "De bandă largă și verticală: antena de bază pentru spectru, ascultare și scaner. Aude cel mai slab exact deasupra, deci e o alegere proastă pentru sateliți."
+      },
+      "minHz": 88000000, "maxHz": 1300000000,
+      "polarisation": "vertical", "dcShort": false
+    },
+    {
+      "id": "qfh",
+      "name": { "en": "QFH", "ro": "QFH" },
+      "note": {
+        "en": "Quadrifilar helix, circular: the antenna for Meteor-M. Each loop joins the centre conductor to the braid, so it is a short circuit for direct current.",
+        "ro": "Elice cvadrifilară, circulară: antena pentru Meteor-M. Fiecare buclă leagă conductorul central de tresă, deci e scurtcircuit în curent continuu."
+      },
+      "minHz": 130000000, "maxHz": 145000000,
+      "polarisation": "circular", "dcShort": true
+    },
+    {
+      "id": "v-dipole",
+      "name": { "en": "V-dipole", "ro": "Dipol în V" },
+      "note": {
+        "en": "Two arms of about 53 cm, 120° apart, lying flat: the first antenna for Meteor-M. The kit's dipole spread like this counts as one.",
+        "ro": "Două brațe de circa 53 cm, la 120°, culcate: prima antenă pentru Meteor-M. Dipolul din kit desfăcut așa contează ca unul."
+      },
+      "minHz": 130000000, "maxHz": 145000000,
+      "polarisation": "horizontal", "dcShort": false
+    },
+    {
+      "id": "ground-plane",
+      "name": { "en": "Ground plane", "ro": "Ground plane" },
+      "note": {
+        "en": "A vertical quarter wave over sloping radials, cut for one frequency; it hears well about 10 % either side of it.",
+        "ro": "Un sfert de undă vertical peste radiale înclinate, tăiat pentru o frecvență; aude bine cam 10 % în jurul ei."
+      },
+      "cutHz": 1090000000, "cutSpread": 0.1,
+      "polarisation": "vertical", "dcShort": false
+    },
+    {
+      "id": "kit-dipole",
+      "name": { "en": "Kit dipole (telescopic)", "ro": "Dipolul din kit (telescopic)" },
+      "note": {
+        "en": "The telescopic dipole that comes with the stick, set upright. For Meteor-M, spread it as a V and save it as a V-dipole.",
+        "ro": "Dipolul telescopic care vine cu stickul, pus vertical. Pentru Meteor-M, desfă-l în V și salvează-l ca dipol în V."
+      },
+      "minHz": 70000000, "maxHz": 1100000000,
+      "polarisation": "vertical", "dcShort": false
+    },
+    {
+      "id": "other",
+      "name": { "en": "Other antenna", "ro": "Altă antenă" },
+      "note": {
+        "en": "Any other antenna. Zarescope can't tell whether it suits a satellite, so it gives no warning for it.",
+        "ro": "Orice altă antenă. Zarescope nu poate spune dacă se potrivește unui satelit, așa că nu dă avertismente pentru ea."
+      },
+      "minHz": 24000000, "maxHz": 1766000000,
+      "polarisation": "unknown", "dcShort": false
+    }
+  ]
+}

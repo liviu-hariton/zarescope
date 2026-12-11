@@ -18,6 +18,9 @@
 //   automation       (M5) above the list: the "record and decode passes
 //                    automatically" switch, what it does, and whether
 //                    SatDump is installed (with the install command if not)
+//   antenna line     (antenna profile) at the foot of the card: whether the
+//                    connected antenna suits the pass's satellite, and when
+//                    it doesn't, the next step and "I've switched…"
 
 #pragma once
 
@@ -25,9 +28,11 @@
 #include "online/OnlineService.h"
 #include "sat/Orbit.h"
 #include "sat/SatelliteService.h"
+#include "ui/AntennaPanel.h"
 #include "ui/UiKit.h"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -40,7 +45,12 @@ namespace zarescope::ui {
 struct SatelliteViewActions {
     std::optional<bool> autoRecord;  // the switch was flipped to this
     bool checkSatDump = false;
+    // "I've switched…" on the card: the antennas that suit, to list first.
+    std::optional<std::vector<std::string>> switchAntenna;
 };
+
+// What to say about the connected antenna for a satellite (by NORAD id).
+using AntennaNoticeFor = std::function<std::optional<AntennaNotice>(uint32_t noradId)>;
 
 class SatelliteView {
 public:
@@ -49,14 +59,16 @@ public:
                               const sat::SatelliteSnapshot& snapshot,
                               const std::vector<sat::Satellite>& catalog,
                               const app::AutomationStatus* automation,
-                              const online::CatalogState* catalogCheck = nullptr);
+                              const online::CatalogState* catalogCheck = nullptr,
+                              const AntennaNoticeFor& antennaNotice = {});
 
 private:
     // Returns the height used.
     float drawAutomation(UiKit& ui, ImVec2 pos, float width, const app::AutomationStatus& status,
                          SatelliteViewActions& actions);
     void drawCard(UiKit& ui, ImVec2 pos, float width, const sat::PlannedPass& next,
-                  const std::vector<sat::Satellite>& catalog, bool willRecord);
+                  const std::vector<sat::Satellite>& catalog, bool willRecord,
+                  const std::optional<AntennaNotice>& antenna, SatelliteViewActions& actions);
     void drawPassList(UiKit& ui, ImVec2 pos, ImVec2 size, const sat::SatelliteSnapshot& snapshot);
     void drawPolar(UiKit& ui, ImVec2 pos, ImVec2 size, const sat::SatelliteSnapshot& snapshot);
     // The SatNOGS comparison, one line at `pos`.

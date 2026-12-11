@@ -330,6 +330,10 @@ bool Receiver::startRecording(const std::filesystem::path& folder, const std::st
     metadata.sampleRateSps = now.source.sampleRateSps;
     metadata.startUtc = std::chrono::system_clock::now();
     metadata.software = software;
+    {
+        const std::scoped_lock lock(m_antennaMutex);
+        metadata.antenna = m_antenna;
+    }
     if (now.isDevice) {
         metadata.gainTenthsDb = now.deviceSettings.gainTenthsDb;
         metadata.ppm = now.deviceSettings.ppm;
@@ -343,6 +347,11 @@ bool Receiver::startRecording(const std::filesystem::path& folder, const std::st
 }
 
 void Receiver::stopRecording() { m_recorder.requestStop(); }
+
+void Receiver::setAntenna(std::optional<AntennaLabel> antenna) {
+    const std::scoped_lock lock(m_antennaMutex);
+    m_antenna = std::move(antenna);
+}
 
 // --- Results ------------------------------------------------------------------
 

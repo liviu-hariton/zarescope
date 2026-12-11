@@ -34,6 +34,50 @@ void read(const nlohmann::json& json, const char* key, T& out, std::string& warn
     }
 }
 
+// The antenna list: entries that can't be read are dropped (noted), so one
+// bad entry doesn't lose the others.
+device::AntennaProfile readAntennas(const nlohmann::json& json, std::string& warning) {
+    device::AntennaProfile profile;
+    const auto list = json.find("antennas");
+    if (list == json.end() || !list->is_array()) {
+        return profile;
+    }
+    bool dropped = false;
+    for (const auto& entry : *list) {
+        try {
+            device::Antenna antenna;
+            antenna.id = entry.at("id").get<std::string>();
+            antenna.name = entry.at("name").get<std::string>();
+            antenna.type = entry.at("type").get<std::string>();
+            antenna.minHz = entry.at("minHz").get<int64_t>();
+            antenna.maxHz = entry.at("maxHz").get<int64_t>();
+            antenna.cutHz = entry.value("cutHz", int64_t{0});
+            antenna.dcShort = entry.value("dcShort", false);
+            const auto polarisation =
+                device::parsePolarisation(entry.value("polarisation", "unknown"));
+            const bool valid = !antenna.id.empty() && !antenna.type.empty() && antenna.minHz > 0 &&
+                               antenna.maxHz >= antenna.minHz && polarisation &&
+                               profile.find(antenna.id) == nullptr;
+            if (!valid) {
+                dropped = true;
+                continue;
+            }
+            antenna.polarisation = *polarisation;
+            profile.antennas.push_back(std::move(antenna));
+        } catch (const nlohmann::json::exception&) {
+            dropped = true;
+        }
+    }
+    if (dropped) {
+        warning += std::string(warning.empty() ? "" : "; ") + "some antennas ignored";
+    }
+    read(json, "connectedAntenna", profile.connected, warning);
+    if (profile.find(profile.connected) == nullptr) {
+        profile.connected.clear();
+    }
+    return profile;
+}
+
 }  // namespace
 
 Settings parseSettings(std::string_view text, std::string& warning) {
@@ -123,6 +167,7 @@ Settings parseSettings(std::string_view text, std::string& warning) {
         settings.mapTileUrl.find("{y}") == std::string::npos) {
         settings.mapTileUrl = Settings{}.mapTileUrl;
     }
+    settings.antennas = readAntennas(json, warning);
     return settings;
 }
 
@@ -158,6 +203,18 @@ std::string settingsToJson(const Settings& settings) {
     json["onlineRoutes"] = settings.onlineRoutes;
     json["onlineMap"] = settings.onlineMap;
     json["mapTileUrl"] = settings.mapTileUrl;
+    json["antennas"] = nlohmann::ordered_json::array();
+    for (const device::Antenna& antenna : settings.antennas.antennas) {
+        json["antennas"].push_back({{"id", antenna.id},
+                                    {"name", antenna.name},
+                                    {"type", antenna.type},
+                                    {"minHz", antenna.minHz},
+                                    {"maxHz", antenna.maxHz},
+                                    {"cutHz", antenna.cutHz},
+                                    {"polarisation", device::polarisationKey(antenna.polarisation)},
+                                    {"dcShort", antenna.dcShort}});
+    }
+    json["connectedAntenna"] = settings.antennas.connected;
     return json.dump(2) + "\n";
 }
 

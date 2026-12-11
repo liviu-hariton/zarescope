@@ -33,6 +33,7 @@ std::optional<std::vector<Satellite>> parseCatalog(std::string_view text, std::s
             sat.satdumpPipeline = entry.value("satdumpPipeline", "");
             sat.recordSampleRateSps = entry.value("recordSampleRateSps", 0U);
             sat.satdumpArgs = entry.value("satdumpArgs", std::vector<std::string>{});
+            sat.antennaTypes = entry.value("antennaTypes", std::vector<std::string>{});
             for (const auto& link : entry.at("downlinks")) {
                 Downlink downlink;
                 downlink.frequencyHz = link.at("frequencyHz").get<int64_t>();

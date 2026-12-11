@@ -14,9 +14,7 @@ namespace {
 // downlink (Doppler at 137 MHz is about ±3.5 kHz).
 constexpr int64_t kFileToleranceHz = 10'000;
 
-double seconds(sat::Clock::duration d) {
-    return std::chrono::duration<double>(d).count();
-}
+double seconds(sat::Clock::duration d) { return std::chrono::duration<double>(d).count(); }
 
 }  // namespace
 
@@ -40,7 +38,8 @@ PassAutomation::~PassAutomation() {
 
 void PassAutomation::setEnabled(bool enabled) {
     m_enabled = enabled;
-    if (!enabled && (m_phase == AutomationPhase::Preparing || m_phase == AutomationPhase::Recording)) {
+    if (!enabled &&
+        (m_phase == AutomationPhase::Preparing || m_phase == AutomationPhase::Recording)) {
         stopCurrent();
     }
 }
@@ -56,8 +55,8 @@ void PassAutomation::addSimulatedPass(sat::PlannedPass pass) {
 AutomationStatus PassAutomation::status() const {
     AutomationStatus status;
     status.enabled = m_enabled;
-    status.phase = (!m_enabled && m_phase == AutomationPhase::Waiting) ? AutomationPhase::Off
-                                                                       : m_phase;
+    status.phase =
+        (!m_enabled && m_phase == AutomationPhase::Waiting) ? AutomationPhase::Off : m_phase;
     status.current = m_plan;
     status.next = m_next;
     status.bytesRecorded = m_bytes;
@@ -77,18 +76,18 @@ void PassAutomation::update(sat::Clock::time_point now,
     m_next = m_enabled ? m_scheduler.next(now, all) : std::nullopt;
 
     switch (m_phase) {
-        case AutomationPhase::Off:
-        case AutomationPhase::Waiting:
-            if (m_enabled) {
-                if (auto plan = m_scheduler.due(now, all)) {
-                    begin(*plan, receiver, now);
-                }
+    case AutomationPhase::Off:
+    case AutomationPhase::Waiting:
+        if (m_enabled) {
+            if (auto plan = m_scheduler.due(now, all)) {
+                begin(*plan, receiver, now);
             }
-            break;
-        case AutomationPhase::Preparing: prepare(receiver, now); break;
-        case AutomationPhase::Recording: record(now); break;
-        case AutomationPhase::Finishing: finish(now); break;
-        case AutomationPhase::Decoding: break;  // collectDecodeResult() ends it
+        }
+        break;
+    case AutomationPhase::Preparing: prepare(receiver, now); break;
+    case AutomationPhase::Recording: record(now); break;
+    case AutomationPhase::Finishing: finish(now); break;
+    case AutomationPhase::Decoding: break;  // collectDecodeResult() ends it
     }
 }
 
@@ -111,8 +110,7 @@ bool PassAutomation::covers(const device::ReceiverStatus& receiver) const {
         return receiver.source.centerFrequencyHz == m_plan->frequencyHz &&
                receiver.source.sampleRateSps == m_plan->sampleRateSps;
     }
-    return std::llabs(receiver.source.centerFrequencyHz - m_plan->frequencyHz) <=
-           kFileToleranceHz;
+    return std::llabs(receiver.source.centerFrequencyHz - m_plan->frequencyHz) <= kFileToleranceHz;
 }
 
 void PassAutomation::begin(const sat::RecordingPlan& plan, const device::ReceiverStatus& receiver,
@@ -176,6 +174,7 @@ void PassAutomation::prepare(const device::ReceiverStatus& receiver, sat::Clock:
         m_phaseStart = now;
         m_recordingStart = now;
         m_recordingPath = m_receiver.recording().path;
+        m_antennaAtStart = m_antenna;
         m_recordRateSps = receiver.source.sampleRateSps;  // a played file's own rate
     } else if (now - m_phaseStart > kPrepareTimeout) {
         giveUp(PassFailure::RecorderFailed, "the recorder didn't start");
@@ -211,6 +210,8 @@ void PassAutomation::finish(sat::Clock::time_point now) {
     PassOutcome outcome;
     outcome.satellite = plan.pass.satellite;
     outcome.aos = plan.pass.pass.aos;
+    outcome.antenna = m_antenna;
+    outcome.antennaChanged = m_antenna != m_antennaAtStart;
     const double recordedSeconds =
         static_cast<double>(m_bytes) / 2.0 / std::max(1.0, static_cast<double>(m_recordRateSps));
     if (!recording.error.empty() && m_bytes == 0) {
@@ -219,8 +220,8 @@ void PassAutomation::finish(sat::Clock::time_point now) {
     } else if (recordedSeconds < static_cast<double>(m_config.minRecording.count())) {
         outcome.failure =
             recording.error.empty() ? PassFailure::TooShort : PassFailure::RecorderFailed;
-        outcome.error = recording.error.empty() ? "the recording is too short to decode"
-                                                : recording.error;
+        outcome.error =
+            recording.error.empty() ? "the recording is too short to decode" : recording.error;
     }
     if (outcome.failure != PassFailure::None) {
         m_phase = AutomationPhase::Waiting;
@@ -249,14 +250,23 @@ void PassAutomation::finish(sat::Clock::time_point now) {
     job.passInfo["recordingBytes"] = m_bytes;
     job.passInfo["stoppedByUser"] = m_stopRequested;
     job.passInfo["recording"] = m_recordingPath.filename().string();
+    // The antenna (docs/FORMATS.md): the one connected at the end, and the
+    // one at the start when the user switched during the pass.
+    const auto label = [](const std::optional<device::AntennaLabel>& antenna) {
+        return antenna ? nlohmann::ordered_json{{"name", antenna->name}, {"type", antenna->type}}
+                       : nlohmann::ordered_json(nullptr);
+    };
+    job.passInfo["antenna"] = label(m_antenna);
+    if (outcome.antennaChanged) {
+        job.passInfo["antennaAtStart"] = label(m_antennaAtStart);
+    }
 
     outcome.folder = job.productsDir;
     m_phase = AutomationPhase::Decoding;
-    m_runner->submit(std::move(job),
-                     [this, outcome](const integrations::SatDumpResult& result) {
-                         const std::scoped_lock lock(m_resultMutex);
-                         m_result.emplace(outcome, result);
-                     });
+    m_runner->submit(std::move(job), [this, outcome](const integrations::SatDumpResult& result) {
+        const std::scoped_lock lock(m_resultMutex);
+        m_result.emplace(outcome, result);
+    });
 }
 
 void PassAutomation::collectDecodeResult() {
@@ -274,17 +284,15 @@ void PassAutomation::collectDecodeResult() {
     outcome.log = decoded.log;
     outcome.error = decoded.error;
     switch (decoded.failure) {
-        case integrations::SatDumpFailure::None: outcome.failure = PassFailure::None; break;
-        case integrations::SatDumpFailure::NotInstalled:
-            outcome.failure = PassFailure::SatDumpMissing;
-            break;
-        case integrations::SatDumpFailure::NoImage: outcome.failure = PassFailure::NoImage; break;
-        case integrations::SatDumpFailure::CouldNotRun:
-        case integrations::SatDumpFailure::TimedOut:
-        case integrations::SatDumpFailure::Cancelled:
-        case integrations::SatDumpFailure::Failed:
-            outcome.failure = PassFailure::SatDumpFailed;
-            break;
+    case integrations::SatDumpFailure::None: outcome.failure = PassFailure::None; break;
+    case integrations::SatDumpFailure::NotInstalled:
+        outcome.failure = PassFailure::SatDumpMissing;
+        break;
+    case integrations::SatDumpFailure::NoImage: outcome.failure = PassFailure::NoImage; break;
+    case integrations::SatDumpFailure::CouldNotRun:
+    case integrations::SatDumpFailure::TimedOut:
+    case integrations::SatDumpFailure::Cancelled:
+    case integrations::SatDumpFailure::Failed: outcome.failure = PassFailure::SatDumpFailed; break;
     }
     if (m_phase == AutomationPhase::Decoding) {
         m_phase = AutomationPhase::Waiting;
@@ -309,12 +317,12 @@ void PassAutomation::giveUp(PassFailure failure, std::string error) {
 
 void PassAutomation::restoreReceiver() {
     switch (m_restore.kind) {
-        case Restore::Kind::Nothing: break;
-        case Restore::Kind::Close: m_receiver.close(); break;
-        case Restore::Kind::Retune:
-            m_receiver.setSampleRate(m_restore.sampleRateSps);
-            m_receiver.setCenterFrequency(m_restore.frequencyHz);
-            break;
+    case Restore::Kind::Nothing: break;
+    case Restore::Kind::Close: m_receiver.close(); break;
+    case Restore::Kind::Retune:
+        m_receiver.setSampleRate(m_restore.sampleRateSps);
+        m_receiver.setCenterFrequency(m_restore.frequencyHz);
+        break;
     }
     m_restore = {};
 }

@@ -198,6 +198,9 @@ public:
     // (optional) is checked against the free disk space (IqRecorder::start).
     bool startRecording(const std::filesystem::path& folder, const std::string& software,
                         uint64_t expectedBytes = 0);
+    // The antenna the user says is connected, written into each recording's
+    // sidecar from now on (nullopt: not said). Any thread.
+    void setAntenna(std::optional<AntennaLabel> antenna);
     void stopRecording();
     [[nodiscard]] RecorderStatus recording() const { return m_recorder.status(); }
 
@@ -303,6 +306,9 @@ private:
     std::atomic<uint64_t> m_droppedRows{0};
 
     IqRecorder m_recorder;
+    // The connected antenna, for recordings (setAntenna).
+    mutable std::mutex m_antennaMutex;
+    std::optional<AntennaLabel> m_antenna;
 
     // Listening: settings UI → DSP (latest wins), the sound output (created
     // and started on the control thread; its ring is filled by the DSP

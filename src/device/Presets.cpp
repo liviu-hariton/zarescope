@@ -53,6 +53,7 @@ std::optional<std::vector<Preset>> parsePresets(std::string_view text, std::stri
             preset.mode = *mode;
             preset.bandwidthHz = entry.value("bandwidthHz", 0.0);
             preset.sampleRateSps = entry.value("sampleRateSps", 0U);
+            preset.antennaTypes = entry.value("antennaTypes", std::vector<std::string>{});
             if (entry.contains("gain")) {
                 if (entry.at("gain") != "max") {
                     error = "presets: \"" + preset.id + "\" has an unknown gain (only \"max\")";

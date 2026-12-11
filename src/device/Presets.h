@@ -30,6 +30,9 @@ struct Preset {
     // The tuner's highest gain while on this preset (PresetGain puts the
     // user's gain back afterwards). False = keep the current gain.
     bool maxGain = false;
+    // The antenna types that suit it (resources/antenna_types.json ids), for
+    // Discover's advice. Empty: no advice.
+    std::vector<std::string> antennaTypes;
 };
 
 // Parses the presets file's text. Returns std::nullopt and fills `error`

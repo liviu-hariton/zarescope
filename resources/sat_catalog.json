@@ -10,7 +10,8 @@
       ],
       "satdumpPipeline": "meteor_m2-x_lrpt",
       "satdumpArgs": ["--dc_block"],
-      "recordSampleRateSps": 1024000
+      "recordSampleRateSps": 1024000,
+      "antennaTypes": ["qfh", "v-dipole"]
     },
     {
       "noradId": 59051,
@@ -21,7 +22,8 @@
       ],
       "satdumpPipeline": "meteor_m2-x_lrpt",
       "satdumpArgs": ["--dc_block"],
-      "recordSampleRateSps": 1024000
+      "recordSampleRateSps": 1024000,
+      "antennaTypes": ["qfh", "v-dipole"]
     }
   ]
 }

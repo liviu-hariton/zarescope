@@ -120,6 +120,13 @@ void beginArea(const char* id, float height, ImU32 background) {
 
 std::string cstr(std::string_view text) { return std::string(text); }
 
+// A pass, as the set of passes already announced keys it.
+std::pair<uint32_t, int64_t> passKey(const sat::PlannedPass& planned) {
+    return {planned.noradId,
+            std::chrono::duration_cast<std::chrono::seconds>(planned.pass.aos.time_since_epoch())
+                .count()};
+}
+
 // A popover opening at `top` may be taller than the space left below it
 // (a short window, or Larger text): cap it at the window's bottom edge, less
 // a margin, and let it scroll. Call just before BeginPopup().
@@ -183,10 +190,10 @@ MainWindow::MainWindow(const theme::DesignTokens& tokens, const Typography& typo
 
 void MainWindow::openDevice(uint32_t index) {
     m_spectrum.clear();
-    m_services.receiver->openDevice(index,
-                                    device::RtlSdrSettings{.centerFrequencyHz = kDefaultFrequencyHz,
-                                                           .sampleRateSps = m_settings.defaultSampleRateSps,
-                                                           .ppm = m_settings.ppm});
+    m_services.receiver->openDevice(
+        index, device::RtlSdrSettings{.centerFrequencyHz = kDefaultFrequencyHz,
+                                      .sampleRateSps = m_settings.defaultSampleRateSps,
+                                      .ppm = m_settings.ppm});
 }
 
 void MainWindow::applyStation() {
@@ -203,23 +210,86 @@ void MainWindow::notifyUpcomingPasses() {
         return;
     }
     const auto now = sat::Clock::now();
-    for (const sat::PlannedPass& planned : m_satellites.passes) {
+    for (const sat::PlannedPass& planned : passesToWatch()) {
         const auto lead = planned.pass.aos - now;
-        const auto key = std::make_pair(
-            planned.noradId, static_cast<int64_t>(std::chrono::duration_cast<std::chrono::seconds>(
-                                                      planned.pass.aos.time_since_epoch())
-                                                      .count()));
+        const auto key = passKey(planned);
         if (lead > std::chrono::seconds(0) && lead <= std::chrono::minutes(5) &&
             !m_notified.contains(key)) {
             m_notified.insert(key);
             const std::string direction(
                 m_ui.tr(planned.pass.northbound ? StringId::CompassSouth : StringId::CompassNorth));
-            m_services.notify(
-                m_ui.trf(StringId::NotifyTitle, planned.satellite),
+            std::string body =
                 m_ui.trf(StringId::NotifyBody, std::format("{:.0f}", planned.pass.maxElevationDeg),
-                         formatClock(planned.pass.aos, ClockZone::Local).substr(0, 5), direction));
+                         formatClock(planned.pass.aos, ClockZone::Local).substr(0, 5), direction);
+            // The antenna profile: the wrong antenna is said here, with the next step.
+            if (const auto notice = antennaNotice(planned.noradId); notice && notice->warn) {
+                body += "\n" + notice->text;
+            }
+            m_services.notify(m_ui.trf(StringId::NotifyTitle, planned.satellite), body);
+        }
+        // Again at AOS, if the antenna still doesn't suit.
+        if (lead <= std::chrono::seconds(0) && lead > -std::chrono::minutes(2) &&
+            !m_notifiedAos.contains(key)) {
+            m_notifiedAos.insert(key);
+            if (const auto notice = antennaNotice(planned.noradId); notice && notice->warn) {
+                m_services.notify(m_ui.trf(StringId::NotifyAntennaTitle, planned.satellite),
+                                  notice->text);
+            }
         }
     }
+}
+
+void MainWindow::syncAntenna() {
+    std::optional<device::AntennaLabel> label = device::connectedLabel(m_settings.antennas);
+    if (!m_antennaSynced || label != m_syncedAntenna) {
+        m_antennaSynced = true;
+        m_syncedAntenna = label;
+        m_services.receiver->setAntenna(label);
+        if (m_services.automation != nullptr) {
+            m_services.automation->setAntenna(std::move(label));
+        }
+    }
+    // Power up the cable into a short circuit: never. The switch is refused
+    // in the receiver popover; this covers the antenna changing while on.
+    if (m_status.biasTee && !device::biasTeeAllowed(m_settings.antennas)) {
+        m_services.receiver->setBiasTee(false);
+    }
+}
+
+std::optional<AntennaNotice> MainWindow::antennaNotice(uint32_t noradId) const {
+    if (m_services.satellites == nullptr || m_services.antennaTypes.empty()) {
+        return std::nullopt;
+    }
+    const auto catalog = m_services.satellites->catalog();
+    const auto satellite = std::ranges::find(catalog, noradId, &sat::Satellite::noradId);
+    if (satellite == catalog.end()) {
+        return std::nullopt;
+    }
+    return passAntennaNotice(m_ui, m_services.antennaTypes, m_settings.antennas, *satellite);
+}
+
+std::vector<sat::PlannedPass> MainWindow::passesToWatch() const {
+    std::vector<sat::PlannedPass> passes = m_satellites.passes;
+    if (const auto& next = m_automation.next;
+        next && std::ranges::none_of(passes, [&](const sat::PlannedPass& p) {
+            return passKey(p) == passKey(*next);
+        })) {
+        passes.push_back(*next);
+    }
+    return passes;
+}
+
+std::optional<std::pair<sat::PlannedPass, AntennaNotice>> MainWindow::antennaWarning() const {
+    const auto now = sat::Clock::now();
+    for (const sat::PlannedPass& planned : passesToWatch()) {
+        if (planned.pass.los <= now || planned.pass.aos - now > std::chrono::minutes(5)) {
+            continue;
+        }
+        if (auto notice = antennaNotice(planned.noradId); notice && notice->warn) {
+            return std::make_pair(planned, std::move(*notice));
+        }
+    }
+    return std::nullopt;
 }
 
 bool MainWindow::wantsContinuousFrames() const {
@@ -780,6 +850,7 @@ void MainWindow::draw(ShellState& state) {
     ImGui::Begin("##shell", nullptr, kShellFlags);
     ImGui::PopStyleVar(3);
 
+    syncAntenna();
     drawTopBar(state);
     drawBody();
     drawStatusBar();
@@ -794,6 +865,7 @@ void MainWindow::draw(ShellState& state) {
     drawAudioPopup();
     drawPresetsPopup();
     drawSettingsPopup(state);
+    m_antennaPanel.draw(m_ui, m_services.antennaTypes, m_settings.antennas);
     ImGui::PopStyleVar(2);
     AboutInfo about = m_services.about;
     about.updateVersion = m_updates.available ? m_updates.latestVersion : std::string{};
@@ -881,7 +953,8 @@ void MainWindow::runCommand(Command command, ShellState& state) {
                 current = i;
             }
         }
-        state.textSize = kSizes[static_cast<size_t>(std::clamp(step == 0 ? 0 : current + step, 0, 2))];
+        state.textSize =
+            kSizes[static_cast<size_t>(std::clamp(step == 0 ? 0 : current + step, 0, 2))];
     };
     auto open = [&](const char* url) {
         if (m_services.openUrl) {
@@ -987,8 +1060,8 @@ void MainWindow::updateMenuState(const ShellState& state) {
     const bool recording = m_recording.state != RecorderState::Idle;
     set(Command::ConnectReceiver, control);
     set(Command::OpenRecording, control);
-    set(Command::ToggleRecording, running && control && m_recording.state != RecorderState::Finishing,
-        false,
+    set(Command::ToggleRecording,
+        running && control && m_recording.state != RecorderState::Finishing, false,
         cstr(m_ui.tr(recording ? StringId::MenuStopRecording : StringId::MenuStartRecording)));
     set(Command::CloseSource, running && control, false,
         cstr(m_ui.tr(m_status.isDevice || !running ? StringId::MenuCloseReceiver
@@ -1083,17 +1156,25 @@ void MainWindow::updateJournal() {
         pass.title = last->satellite;
         pass.detail = outcomeMessage(*last);
         pass.path = last->ok ? std::string() : last->log.string();
-        pass.data = nlohmann::json{{"ok", last->ok},
-                                   {"images", last->images},
-                                   {"failure", static_cast<int>(last->failure)},
-                                   {"error", last->error},
-                                   {"folder", last->folder.string()}}
-                        .dump();
+        nlohmann::json data{{"ok", last->ok},
+                            {"images", last->images},
+                            {"failure", static_cast<int>(last->failure)},
+                            {"error", last->error},
+                            {"folder", last->folder.string()}};
+        // The antenna, so results can be compared between antennas (and
+        // found by searching for its name).
+        if (last->antenna) {
+            pass.detail += " · " + last->antenna->name;
+            data["antenna"] = {{"name", last->antenna->name}, {"type", last->antenna->type}};
+            data["antennaChanged"] = last->antennaChanged;
+        }
+        pass.data = data.dump();
         journal->add(pass);
         if (last->ok) {
             store::JournalEvent images = pass;
             images.kind = store::EventKind::Images;
-            images.detail = std::to_string(last->images) + " PNG";
+            images.detail = std::to_string(last->images) + " PNG" +
+                            (last->antenna ? " · " + last->antenna->name : std::string());
             images.path = last->folder.string();
             journal->add(images);
         }
@@ -1104,6 +1185,7 @@ void MainWindow::updateJournal() {
         m_trackedRecording = m_recording.path;
         m_trackedByUser = userMayControl();  // a pass's recording is journaled as the pass
         m_trackedDone = false;
+        m_trackedAntenna = m_syncedAntenna;
     }
     if (!m_trackedDone && m_trackedByUser && m_recording.path == m_trackedRecording &&
         m_recording.state == RecorderState::Idle && m_recording.error.empty() &&
@@ -1114,6 +1196,13 @@ void MainWindow::updateJournal() {
         recording.timeUtc = m_recording.startUtc;
         recording.title = m_recording.path.filename().string();
         recording.detail = formatBytes(m_recording.bytesWritten);
+        if (m_trackedAntenna) {
+            recording.detail += " · " + m_trackedAntenna->name;
+            recording.data = nlohmann::json{{"antenna",
+                                             {{"name", m_trackedAntenna->name},
+                                              {"type", m_trackedAntenna->type}}}}
+                                 .dump();
+        }
         recording.path = m_recording.path.string();
         journal->add(recording);
     }
@@ -1311,12 +1400,17 @@ float MainWindow::drawBanner(float top) {
                 const float progress = static_cast<float>(
                     std::chrono::duration<double>(now - pass.aos).count() /
                     std::max(1.0, std::chrono::duration<double>(pass.los - pass.aos).count()));
+                std::string message = m_ui.trf(StringId::PassRecording, current->pass.satellite,
+                                               formatDuration(std::max<int64_t>(left, 0)),
+                                               formatBytes(m_automation.bytesRecorded));
+                // The antenna profile: the REC banner holds the slot, so the
+                // warning rides on it (the Satellites card has the details).
+                if (const auto notice = antennaNotice(current->pass.noradId);
+                    notice && notice->warn) {
+                    message += " · " + cstr(m_ui.tr(StringId::PassWrongAntenna));
+                }
                 if (m_ui.banner("##passRecording", min, width, Status::Recording, Icon::Record,
-                                "REC",
-                                m_ui.trf(StringId::PassRecording, current->pass.satellite,
-                                         formatDuration(std::max<int64_t>(left, 0)),
-                                         formatBytes(m_automation.bytesRecorded)),
-                                m_ui.tr(StringId::StopRecording), progress)) {
+                                "REC", message, m_ui.tr(StringId::StopRecording), progress)) {
                     automation.stopCurrent();
                 }
             }
@@ -1331,16 +1425,39 @@ float MainWindow::drawBanner(float top) {
             if (current) {
                 const float percent = m_automation.satdump.progressPercent;
                 const std::string message =
-                    percent > 0.0F
-                        ? m_ui.trf(StringId::PassDecodingPercent, current->pass.satellite,
-                                   static_cast<int>(percent))
-                        : m_ui.trf(StringId::PassDecoding, current->pass.satellite);
+                    percent > 0.0F ? m_ui.trf(StringId::PassDecodingPercent,
+                                              current->pass.satellite, static_cast<int>(percent))
+                                   : m_ui.trf(StringId::PassDecoding, current->pass.satellite);
                 m_ui.banner("##passDecoding", min, width, Status::PassImminent, Icon::Dot, {},
                             message, {}, percent / 100.0F);
             }
             return m_ui.size("recordBanner");
         case app::AutomationPhase::Off:
         case app::AutomationPhase::Waiting: break;
+        }
+        // The antenna profile: from five minutes before AOS, the wrong
+        // antenna (or none said), with the next step. Never blocks the pass.
+        if (const auto warning = antennaWarning();
+            warning && passKey(warning->first) != m_dismissedAntennaPass) {
+            const auto& [planned, notice] = *warning;
+            const device::AntennaProfile& profile = m_settings.antennas;
+            const bool canSwitch =
+                profile.antennas.size() > (profile.connectedAntenna() != nullptr ? 1U : 0U);
+            bool dismiss = false;
+            if (m_ui.banner(
+                    "##antennaWarning", min, width, Status::Warning, Icon::Alert, {}, notice.text,
+                    m_ui.tr(canSwitch ? StringId::AntennaSwitched : StringId::AntennaEditAll),
+                    -1.0F, m_ui.tr(StringId::Dismiss), &dismiss)) {
+                if (canSwitch) {
+                    m_antennaPanel.openSwitch(notice.alternatives);
+                } else {
+                    m_antennaPanel.openEditor();
+                }
+            }
+            if (dismiss) {
+                m_dismissedAntennaPass = passKey(planned);
+            }
+            return m_ui.size("recordBanner");
         }
         if (const auto& last = m_automation.last; last && last->serial != m_dismissedOutcome) {
             const bool ok = last->failure == app::PassFailure::None;
@@ -1482,7 +1599,11 @@ void MainWindow::drawBody() {
                                              : std::vector<sat::Satellite>{},
             m_services.automation != nullptr ? &m_automation : nullptr,
             m_services.online != nullptr && m_online.switches.catalogCheck ? &m_online.catalog
-                                                                           : nullptr);
+                                                                           : nullptr,
+            [this](uint32_t noradId) { return antennaNotice(noradId); });
+        if (actions.switchAntenna) {
+            m_antennaPanel.openSwitch(*actions.switchAntenna);
+        }
         if (m_services.automation != nullptr) {
             if (actions.autoRecord) {
                 m_services.automation->setEnabled(*actions.autoRecord);
@@ -1630,7 +1751,8 @@ void MainWindow::exportJournal(bool json) {
     }
     const std::string name =
         "zarescope-journal-" +
-        std::format("{:%F}", std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now())) +
+        std::format("{:%F}",
+                    std::chrono::floor<std::chrono::days>(std::chrono::system_clock::now())) +
         (json ? ".json" : ".csv");
     if (auto file = m_services.chooseExportFile(name)) {
         m_services.journal->exportTo(*file, json);
@@ -1638,15 +1760,15 @@ void MainWindow::exportJournal(bool json) {
 }
 
 void MainWindow::drawHelpArea(ImVec2 origin, ImVec2 size) {
-    const Guide* guide = m_ui.language() == Language::Romanian ? m_services.guideRomanian
-                                                                : m_services.guideEnglish;
+    const Guide* guide =
+        m_ui.language() == Language::Romanian ? m_services.guideRomanian : m_services.guideEnglish;
     if (guide == nullptr) {
         guide = m_services.guideEnglish;  // better than nothing
     }
     const std::string footer = "Zarescope " + m_services.versionText;
-    const auto actions = m_helpView.draw(m_ui, ImVec2(origin.x + m_ui.spacing("16"), origin.y),
-                                         ImVec2(size.x - 2.0F * m_ui.spacing("16"), size.y),
-                                         guide, footer);
+    const auto actions =
+        m_helpView.draw(m_ui, ImVec2(origin.x + m_ui.spacing("16"), origin.y),
+                        ImVec2(size.x - 2.0F * m_ui.spacing("16"), size.y), guide, footer);
     if (actions.openWebsite && m_services.openUrl) {
         m_services.openUrl(kWebsiteUrl);
     }
@@ -1654,9 +1776,8 @@ void MainWindow::drawHelpArea(ImVec2 origin, ImVec2 size) {
 
 void MainWindow::drawJournalArea(ImVec2 origin, ImVec2 size) {
     const float pad = m_ui.spacing("16");
-    const auto actions =
-        m_journalView.draw(m_ui, ImVec2(origin.x + pad, origin.y),
-                           ImVec2(size.x - 2.0F * pad, size.y - pad), m_journal);
+    const auto actions = m_journalView.draw(m_ui, ImVec2(origin.x + pad, origin.y),
+                                            ImVec2(size.x - 2.0F * pad, size.y - pad), m_journal);
     store::JournalService* journal = m_services.journal;
     if (journal == nullptr) {
         return;
@@ -1677,6 +1798,13 @@ void MainWindow::drawDiscoveryArea(ImVec2 origin, ImVec2 size) {
     state.hasStation = m_settings.station.has_value();
     state.receiverRunning = m_status.state == ReceiverState::Running;
     state.receiverIsDevice = state.receiverRunning && m_status.isDevice;
+    // The antenna profile: a personal line under each entry's antenna advice.
+    state.antennaLine = [this](std::string_view presetId) {
+        const auto preset = std::ranges::find(m_services.presets, presetId, &device::Preset::id);
+        return preset == m_services.presets.end()
+                   ? PresetAntennaLine{}
+                   : presetAntennaLine(m_ui, m_settings.antennas, *preset);
+    };
     const auto actions = m_discoveryView.draw(m_ui, origin, size, state);
     if (actions.openSettings) {
         m_openSettings = true;
@@ -2092,14 +2220,30 @@ void MainWindow::drawDevicePopup() {
                 m_services.automation->setPpm(m_settings.ppm);
             }
         }
-        // Bias-tee: off unless the user turns it on, after a warning.
+        // The antenna connected now (the antenna profile).
+        if (!m_services.antennaTypes.empty()) {
+            ImGui::Separator();
+            m_antennaPanel.drawPicker(m_ui, kPopoverWidth, m_services.antennaTypes,
+                                      m_settings.antennas);
+            ImGui::Separator();
+        }
+        // Bias-tee: off unless the user turns it on, after a warning, and
+        // refused outright while the antenna connected shorts DC.
+        const bool biasTeeAllowed = device::biasTeeAllowed(m_settings.antennas);
         bool biasTee = m_status.biasTee;
+        ImGui::BeginDisabled(!biasTeeAllowed && !m_status.biasTee);
         if (ImGui::Checkbox(cstr(m_ui.tr(StringId::BiasTeeLabel)).c_str(), &biasTee)) {
             if (biasTee) {
                 m_confirmBiasTee = true;
             } else {
                 receiver.setBiasTee(false);
             }
+        }
+        ImGui::EndDisabled();
+        if (!biasTeeAllowed) {
+            m_confirmBiasTee = false;
+            secondary(
+                m_ui.trf(StringId::BiasTeeRefused, m_settings.antennas.connectedAntenna()->name));
         }
         if (m_confirmBiasTee && !m_status.biasTee) {
             ImGui::PushStyleColor(ImGuiCol_ChildBg, m_ui.colorVec("warning/soft"));
@@ -2175,6 +2319,12 @@ void MainWindow::drawDevicePopup() {
             ImGui::CloseCurrentPopup();
             openRecording();
         }
+    }
+    // Without a stick open, the antenna can still be said (for the next pass).
+    if (!(running && m_status.isDevice) && !m_services.antennaTypes.empty()) {
+        ImGui::Separator();
+        m_antennaPanel.drawPicker(m_ui, kPopoverWidth, m_services.antennaTypes,
+                                  m_settings.antennas);
     }
     ImGui::EndPopup();
 }
@@ -2564,7 +2714,8 @@ void MainWindow::drawSettingsPopup(ShellState& state) {
     ImGui::TextUnformatted(cstr(m_ui.tr(StringId::SettingsReceiver)).c_str());
     ImGui::TextDisabled("%s", cstr(m_ui.tr(StringId::DefaultRateLabel)).c_str());
     ImGui::SetNextItemWidth(kPopoverWidth * 0.5F);
-    if (ImGui::BeginCombo("##defaultRate", formatSampleRate(m_settings.defaultSampleRateSps).c_str())) {
+    if (ImGui::BeginCombo("##defaultRate",
+                          formatSampleRate(m_settings.defaultSampleRateSps).c_str())) {
         for (uint32_t option : device::kSampleRates) {
             if (ImGui::Selectable(formatSampleRate(option).c_str(),
                                   option == m_settings.defaultSampleRateSps)) {
@@ -2582,6 +2733,33 @@ void MainWindow::drawSettingsPopup(ShellState& state) {
         }
         if (m_services.automation != nullptr) {
             m_services.automation->setPpm(m_settings.ppm);
+        }
+    }
+
+    // The antenna profile: how many, which is connected, and the panel.
+    if (!m_services.antennaTypes.empty()) {
+        ImGui::Separator();
+        ImGui::TextUnformatted(cstr(m_ui.tr(StringId::AntennasTitle)).c_str());
+        const device::AntennaProfile& profile = m_settings.antennas;
+        ImGui::PushStyleColor(ImGuiCol_Text, m_ui.colorVec("text/secondary"));
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + kPopoverWidth);
+        if (profile.empty()) {
+            ImGui::TextUnformatted(cstr(m_ui.tr(StringId::AntennaSetUpHint)).c_str());
+        } else {
+            const device::Antenna* connected = profile.connectedAntenna();
+            ImGui::TextUnformatted(m_ui.trf(StringId::AntennaCount, profile.antennas.size(),
+                                            connected != nullptr
+                                                ? connected->name
+                                                : cstr(m_ui.tr(StringId::AntennaNotSaid)))
+                                       .c_str());
+        }
+        ImGui::PopTextWrapPos();
+        ImGui::PopStyleColor();
+        if (ImGui::Button(
+                cstr(m_ui.tr(profile.empty() ? StringId::AntennaSetUp : StringId::AntennaEditAll))
+                    .c_str())) {
+            m_antennaPanel.openEditor();
+            ImGui::CloseCurrentPopup();
         }
     }
 

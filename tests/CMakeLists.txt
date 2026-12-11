@@ -13,6 +13,7 @@ add_executable(zarescope_tests
     test_smoke.cpp
     test_store.cpp
     test_adsb.cpp
+    test_antenna.cpp
     test_rds.cpp
     test_tiles.cpp
     test_audio.cpp
@@ -44,6 +45,7 @@ target_compile_definitions(zarescope_tests PRIVATE
     ZARESCOPE_PRESETS_FILE="${PROJECT_SOURCE_DIR}/resources/presets.json"
     ZARESCOPE_BANDPLAN_FILE="${PROJECT_SOURCE_DIR}/resources/bandplan.json"
     ZARESCOPE_CHANNELS_FILE="${PROJECT_SOURCE_DIR}/resources/channels.json"
+    ZARESCOPE_ANTENNA_TYPES_FILE="${PROJECT_SOURCE_DIR}/resources/antenna_types.json"
     ZARESCOPE_SAT_CATALOG_FILE="${PROJECT_SOURCE_DIR}/resources/sat_catalog.json"
     ZARESCOPE_HELP_DIR="${PROJECT_SOURCE_DIR}/resources/help"
     ZARESCOPE_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")

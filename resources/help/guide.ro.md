@@ -26,7 +26,8 @@ Merge orice stick cu cipul RTL2832U: RTL-SDR Blog V3 și V4, Nooelec NESDR SMArt
 | Câștig | Cât de tare amplifică tunerul. Mai mult aude semnale mai slabe, dar posturile puternice din apropiere îl saturează și se întind pe tot spectrul. Auto lasă tunerul să decidă; începe cu el. |
 | Rata de eșantionare | Cât de lată e felia de spectru pe care o captează stickul, în milioane de eșantioane pe secundă (MS/s). 2,4 MS/s arată 2,4 MHz deodată. Avioanele au nevoie de 2 MS/s; presetarea ADS-B o setează. |
 | Corecția frecvenței (ppm) | Corectează un stick al cărui ceas merge puțin prea repede sau prea încet, ca posturile să apară unde trebuie. Stickurile cu TCXO (V3, V4) rareori au nevoie de ea. |
-| Bias-tee | Trimite curent pe cablul antenei, pentru un amplificator montat la antenă. Oprit dacă nu îl pornești tu, după un avertisment: pe o antenă obișnuită nu face nimic, iar unor echipamente le poate face rău. |
+| Bias-tee | Trimite curent pe cablul antenei, pentru un amplificator montat la antenă. Oprit dacă nu îl pornești tu, după un avertisment: pe o antenă obișnuită nu face nimic, iar unor echipamente le poate face rău. Cât timp e conectată o antenă marcată ca scurtcircuit în curent continuu (un QFH), nu se poate porni. |
+| Antenă | Care dintre antenele tale e conectată acum (vezi Sateliții meteo › Antena). Editează antenele… le arată pe toate. |
 
 <!-- id: spectrum -->
 ## Spectrul și waterfall-ul
@@ -121,6 +122,16 @@ Pornește Înregistrează și decodează automat pasajele, iar Zarescope se ocup
 
 Pentru asta e nevoie de SatDump, instalat separat: în Terminal, brew install --cask satdump, apoi Caută din nou SatDump (meniul Receptor). Mac-ul trebuie să rămână treaz și receptorul conectat; un Mac în repaus ratează pasajele. După o decodare reușită înregistrarea se șterge (are circa 2 MB pe secundă), dacă Setările nu spun să fie păstrată.
 
+### Antena
+
+Cu un singur receptor e conectată o singură antenă odată, iar un pasaj înregistrat pe antena greșită iese prost. Pentru Meteor-M e nevoie de un QFH sau de un dipol în V; o antenă verticală, ca discone-ul sau ground plane-ul, aude cel mai slab exact deasupra, acolo unde sunt cele mai bune pasaje.
+
+Spune-i lui Zarescope ce antene ai (Setări › Antene sau Antenă în panoul receptorului): un nume, tipul, frecvențele pentru care e bună, polarizarea și dacă e scurtcircuit în curent continuu. O antenă nouă pornește de la valorile obișnuite ale tipului ei. Apoi marcheaz-o pe cea conectată acum; schimbarea ei e un clic în panoul receptorului.
+
+Cu cinci minute înainte de un pasaj, dacă antena conectată nu se potrivește satelitului, un banner îți spune, împreună cu pasul următor („Antena conectată este Discone. Pentru Meteor-M N2-4 comută pe QFH sau dipol în V.”), la fel și notificarea și cardul următorului pasaj. Nimic nu oprește înregistrarea. După ce ai schimbat-o, Am schimbat antena… te lasă să alegi antena conectată acum. Pentru o antenă de tipul Altă antenă, Zarescope nu poate spune, așa că doar spune asta și nu avertizează.
+
+Antena se păstrează cu fiecare înregistrare, în dosarul pasajului și în jurnal, ca să poți compara rezultatele între antene. Și Descoperă îți spune care dintre antenele tale se potrivește fiecărei presetări. Fără nicio antenă în listă, nimic din toate astea nu apare.
+
 <!-- id: journal -->
 ## Jurnalul
 
@@ -139,6 +150,7 @@ Tabul Jurnal păstrează ce s-a recepționat: fiecare pasaj de satelit și rezul
 | Înregistrează și decodează automat pasajele | Același comutator ca în tabul Sateliți. |
 | Păstrează înregistrările pasajelor după decodare | Păstrează înregistrarea brută a unui pasaj decodat, circa 2 MB pe secundă. |
 | Receptor | Rata de eșantionare cu care se deschide un stick și corecția lui de frecvență. |
+| Antene | Antenele tale și cea conectată acum: vezi Sateliții meteo › Antena. |
 | Dosarul de date | Unde merg înregistrările, imaginile, cache-ul orbitelor și jurnalul. Se aplică după repornirea Zarescope. |
 | Limba | Engleză sau română. |
 | Servicii online | Vreme spațială de la NOAA: condițiile radio în bara de stare (R întreruperi radio, S radiație solară, G furtuni geomagnetice, fiecare 0–5, și indicele Kp); pornită, nu trimite nimic despre tine. Compară frecvențele sateliților cu SatNOGS: o dată pe zi, tabul Sateliți te avertizează când SatNOGS nu listează ca activă o frecvență din catalog; pornită, trimite doar numerele de catalog ale sateliților. Verificarea cerului cu adsb.lol: cât timp e deschis tabul Avioane, arată câte aeronave vede adsb.lol pe o rază de 185 km și câte dintre ele recepționezi, iar pe celelalte le pune pe radar drept cercuri gri; oprită până o pornești, pentru că trimite locația stației rotunjită la aproximativ 10 km. Rutele zborurilor de la adsb.im: de unde și până unde zboară aeronavele de pe ecran, în descrierile lor și (când adsb.im crede că se potrivește) pe radar; oprită până o pornești, pentru că trimite indicativele și pozițiile lor, necriptat, cum cere adsb.im. Hartă sub radar de la OpenStreetMap: orașe, drumuri și țărmuri sub radar, ca să vezi unde sunt aeronavele; oprită până o pornești, pentru că descărcarea hărții din jurul stației îi spune lui OpenStreetMap aproximativ unde e. Harta rămâne pe Mac-ul tău și merge și fără internet după ce ai văzut-o o dată. |

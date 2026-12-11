@@ -941,6 +941,69 @@ constexpr std::array<Entry, kStringCount> kStrings{{
      "Some map tiles couldn't be loaded ({}). Tiles already on this Mac are still shown.",
      "Unele bucăți de hartă nu s-au putut încărca ({}). Cele deja pe acest Mac se afișează în "
      "continuare."},
+    // The antenna profile (M5)
+    {StringId::AntennaSection, "Antenna", "Antenă"},
+    {StringId::AntennaNotSaid, "Not said", "Nespecificată"},
+    {StringId::AntennaSetUpHint,
+     "Tell Zarescope which antennas you have, and before a satellite pass it checks that the right "
+     "one is connected.",
+     "Spune-i lui Zarescope ce antene ai, iar înainte de un pasaj de satelit verifică dacă e "
+     "conectată cea potrivită."},
+    {StringId::AntennaSetUp, "Set up antennas…", "Configurează antenele…"},
+    {StringId::AntennaEditAll, "Edit antennas…", "Editează antenele…"},
+    {StringId::AntennasTitle, "Antennas", "Antene"},
+    {StringId::AntennasIntro,
+     "List the antennas you have and mark the one connected now. Before a satellite pass, "
+     "Zarescope checks that it suits the satellite, and it keeps bias-tee off while an antenna "
+     "that shorts DC is connected.",
+     "Adaugă antenele pe care le ai și marchează-o pe cea conectată acum. Înainte de un pasaj de "
+     "satelit, Zarescope verifică dacă se potrivește satelitului și ține bias-tee oprit cât timp e "
+     "conectată o antenă care scurtcircuitează curentul continuu."},
+    {StringId::AntennaAdd, "Add an antenna", "Adaugă o antenă"},
+    {StringId::AntennaRemove, "Remove", "Șterge"},
+    {StringId::AntennaEditOne, "Edit", "Editează"},
+    {StringId::AntennaDone, "Done", "Gata"},
+    {StringId::AntennaName, "Name", "Nume"},
+    {StringId::AntennaType, "Type", "Tip"},
+    {StringId::AntennaRangeFrom, "Useful from, MHz", "Util de la, MHz"},
+    {StringId::AntennaRangeTo, "up to, MHz", "până la, MHz"},
+    {StringId::AntennaCutFor, "Cut for, MHz", "Tăiată pentru, MHz"},
+    {StringId::AntennaPolarisation, "Polarisation", "Polarizare"},
+    {StringId::PolarisationVertical, "vertical", "verticală"},
+    {StringId::PolarisationHorizontal, "horizontal", "orizontală"},
+    {StringId::PolarisationCircular, "circular", "circulară"},
+    {StringId::PolarisationUnknown, "not known", "necunoscută"},
+    {StringId::AntennaDcShort, "Short circuit for direct current (DC)",
+     "Scurtcircuit în curent continuu (DC)"},
+    {StringId::AntennaDcShortTag, "DC short", "scurtcircuit DC"},
+    {StringId::AntennaCount, "{} antennas · connected: {}", "{} antene · conectată: {}"},
+    {StringId::BiasTeeRefused,
+     "Bias-tee stays off while {} is connected: it is a short circuit for direct current, so the "
+     "power would go straight into the short.",
+     "Bias-tee rămâne oprit cât timp antena {} e conectată: e scurtcircuit în curent continuu, "
+     "deci alimentarea ar merge direct în scurtcircuit."},
+    {StringId::AntennaWarnType, "The connected antenna is {}. For {}, switch to {}.",
+     "Antena conectată este {}. Pentru {} comută pe {}."},
+    {StringId::AntennaWarnRange,
+     "The connected antenna, {}, doesn't cover {}. For {}, switch to {}.",
+     "Antena conectată, {}, nu acoperă {}. Pentru {} comută pe {}."},
+    {StringId::AntennaWarnNone, "Which antenna is connected? For {}, use {}.",
+     "Ce antenă e conectată? Pentru {} folosește {}."},
+    {StringId::AntennaOr, " or ", " sau "},
+    {StringId::AntennaSuits, "Antenna: {}, which suits {}.", "Antenă: {}, potrivită pentru {}."},
+    {StringId::AntennaUnknownFit, "Antenna: {}. Zarescope can't tell whether it suits {}.",
+     "Antenă: {}. Zarescope nu poate spune dacă se potrivește pentru {}."},
+    {StringId::AntennaSwitched, "I've switched…", "Am schimbat antena…"},
+    {StringId::AntennaWhichNow, "Which antenna is connected now?", "Ce antenă e conectată acum?"},
+    {StringId::NotifyAntennaTitle, "Wrong antenna for {}", "Antenă nepotrivită pentru {}"},
+    {StringId::PassWrongAntenna, "wrong antenna", "antenă nepotrivită"},
+    {StringId::DiscAntennaFits, "Connected now: {}, which suits this.",
+     "Conectată acum: {}, potrivită pentru asta."},
+    {StringId::DiscAntennaSwitch, "Works best with your {}: connect it first.",
+     "Merge cel mai bine cu {}: conecteaz-o înainte."},
+    {StringId::TipAntenna,
+     "Which antenna is connected to the stick now. Zarescope checks it before satellite passes.",
+     "Ce antenă e conectată acum la stick. Zarescope o verifică înaintea pasajelor de sateliți."},
 }};
 
 constexpr bool rowsMatchIds() {

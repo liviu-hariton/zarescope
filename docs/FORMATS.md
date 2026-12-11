@@ -49,7 +49,8 @@ SatDump and most SDR tools read this format as "cu8" / "u8 IQ".
   "ppm": 0,
   "device": "RTL-SDR Blog V4 (Rafael Micro R828D)",
   "software": "Zarescope 0.2.0",
-  "sampleCount": 24000000
+  "sampleCount": 24000000,
+  "antenna": { "name": "Roof QFH", "type": "qfh" }
 }
 ```
 
@@ -65,6 +66,7 @@ SatDump and most SDR tools read this format as "cu8" / "u8 IQ".
 | `device` | string | the stick (model and tuner), or what produced the file |
 | `software` | string | the program and version that wrote it |
 | `sampleCount` | integer | number of complex samples. Missing while recording; written when the recording ends. |
+| `antenna` | object, optional | the antenna the user said was connected when the recording began (antenna profile): its `name` and its `type` id from `antenna_types.json`. Missing when none was said. |
 
 **Rules.**
 
@@ -94,6 +96,7 @@ SatDump and most SDR tools read this format as "cu8" / "u8 IQ".
 | `bandwidthHz` | number, optional | channel width; missing or 0 = the mode's default |
 | `sampleRateSps` | integer, optional | sample rate the stick switches to; missing or 0 = keep the current one (ADS-B uses 2000000) |
 | `gain` | string, optional | `max` = the tuner's highest gain while the stick stays on the preset; the previous gain comes back when it leaves (unless the user picked another gain by hand). Missing = keep the current gain. Any other value is refused. |
+| `antennaTypes` | array of strings, optional | the antenna types (ids from `antenna_types.json`) that suit the preset, best first. Discover uses them with the antenna profile ("Connected now: …, which suits this" or "Works best with your …"). Missing or empty = no advice. |
 
 ## Band plan (read)
 
@@ -178,8 +181,49 @@ A list holds 1 to 128 channels within the stick's range. Whether it fits in one 
 | `satdumpPipeline` | the SatDump pipeline that decodes a recording (checked against SatDump 1.2.2: `meteor_m2-x_lrpt`). Empty = not recorded. |
 | `satdumpArgs` | extra SatDump options, appended after `--samplerate N --baseband_format cu8` (optional) |
 | `recordSampleRateSps` | sample rate for pass recordings: 1024000 (docs/DECISIONS.md, 2026-11-12) |
+| `antennaTypes` | the antenna types (ids from `antenna_types.json`) that suit the satellite (optional). Meteor: `["qfh", "v-dipole"]`; vertical antennas hear least overhead. Missing or empty = the antenna isn't checked before its passes. |
 
 A satellite is recorded automatically when it is `active`, has a downlink with mode `lrpt`, a `satdumpPipeline` and a `recordSampleRateSps`.
+
+## Antenna types (read)
+
+`resources/antenna_types.json`, copied into the app bundle. The kinds of antenna the antenna profile offers (M5); the user's own antennas are in `settings.json`.
+
+```json
+{
+  "zarescopeAntennaTypes": 1,
+  "types": [
+    {
+      "id": "qfh",
+      "name": { "en": "QFH", "ro": "QFH" },
+      "note": { "en": "Quadrifilar helix, circular: …", "ro": "Elice cvadrifilară, circulară: …" },
+      "minHz": 130000000, "maxHz": 145000000,
+      "polarisation": "circular", "dcShort": true
+    },
+    {
+      "id": "ground-plane",
+      "name": { "en": "Ground plane", "ro": "Ground plane" },
+      "note": { "en": "…", "ro": "…" },
+      "cutHz": 1090000000, "cutSpread": 0.1,
+      "polarisation": "vertical", "dcShort": false
+    }
+  ]
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `zarescopeAntennaTypes` | format version, currently 1 |
+| `id` | unique; referred to by `antennaTypes` in the satellite catalog and the presets, and by each antenna in `settings.json` |
+| `name`, `note` | the type's name and a sentence about it, in English and Romanian (`en`, `ro`); the note is shown under the antenna's fields |
+| `minHz`, `maxHz` | the useful range a new antenna of this type starts with |
+| `cutHz`, `cutSpread` | instead of a range, for antennas cut for one frequency: the default cut, and the fraction either side that is useful (0.1 = 10 %). The user sets the cut; the range follows. |
+| `polarisation` | `vertical`, `horizontal`, `circular` or `unknown` |
+| `dcShort` | the antenna is a short circuit for direct current (a QFH): bias-tee is refused while it is connected |
+
+The shipped types are `discone`, `qfh`, `v-dipole`, `ground-plane`, `kit-dipole` and `other`. The `other` type is required: an antenna of that type is never judged, so it never brings a warning, only a line saying Zarescope can't tell. A file with a duplicate id, an empty range, a cut without a spread or no `other` is refused, and the antenna profile is then off.
+
+**The rule.** An antenna suits a satellite or preset when its type is in the list and the frequency lies in its range; a type outside the list is the wrong type; the right type with the frequency outside the range is out of range. An empty list accepts any type but still checks the range.
 
 ## TLE cache (written and read)
 
@@ -254,6 +298,8 @@ One folder per pass in `~/Library/Application Support/Zarescope/products/`, name
   "recordingBytes": 122814464,
   "stoppedByUser": false,
   "recording": "2026-11-12T070530Z_137900000Hz.cu8",
+  "antenna": { "name": "Roof QFH", "type": "qfh" },
+  "antennaAtStart": { "name": "Discone", "type": "discone" },
   "decode": {
     "satdumpVersion": "1.2.2",
     "pipeline": "meteor_m2-x_lrpt",
@@ -264,6 +310,8 @@ One folder per pass in `~/Library/Application Support/Zarescope/products/`, name
   }
 }
 ```
+
+`antenna` is the antenna the user said was connected when the recording ended, `null` if none was said; `antennaAtStart` is written only when it differs (the user switched antennas during the pass, after the warning).
 
 The baseband recording (in `recordings/`, the usual `.cu8` + sidecar) is deleted when `images` isn't empty, and kept otherwise. The journal (M6) will index these folders.
 
@@ -294,7 +342,14 @@ The baseband recording (in `recordings/`, the usual `.cu8` + sidecar) is deleted
   "onlineSkyCheck": false,
   "onlineRoutes": false,
   "onlineMap": false,
-  "mapTileUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
+  "mapTileUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+  "antennas": [
+    { "id": "a1", "name": "Roof QFH", "type": "qfh", "minHz": 130000000, "maxHz": 145000000,
+      "cutHz": 0, "polarisation": "circular", "dcShort": true },
+    { "id": "a2", "name": "Ground plane", "type": "ground-plane", "minHz": 981000000,
+      "maxHz": 1199000000, "cutHz": 1090000000, "polarisation": "vertical", "dcShort": false }
+  ],
+  "connectedAntenna": "a1"
 }
 ```
 
@@ -321,6 +376,8 @@ The baseband recording (in `recordings/`, the usual `.cu8` + sidecar) is deleted
 | `onlineRoutes` | ask adsb.im for the routes of the aircraft on screen (off by default; sends their callsigns and positions over plain HTTP) |
 | `onlineMap` | OpenStreetMap under the radar (off by default; the tiles around the station tell the tile server roughly where it is) |
 | `mapTileUrl` | the tile server's address, with `{z}`, `{x}` and `{y}`; HTTPS only, else the default. No control in the app |
+| `antennas` | the antenna profile: the user's antennas, each with a unique `id` (`a1`, `a2`, …), a `name`, a `type` id from `antenna_types.json`, its useful range `minHz`–`maxHz`, `cutHz` (the frequency it is cut for, 0 if not a cut type), `polarisation` and `dcShort`. An entry without an id, a type or a valid range is dropped. Empty = the profile is off. |
+| `connectedAntenna` | the `id` of the antenna connected now; empty, or an id not in `antennas`, = not said |
 
 Unknown keys are ignored; a missing or invalid value keeps its default.
 
@@ -355,15 +412,15 @@ CREATE INDEX events_kind_time ON events (kind, time_utc);
 
 | Kind | Title | Detail | Path | Data | Key |
 |---|---|---|---|---|---|
-| `pass` | satellite | the outcome, in the UI's language | the SatDump log when it failed | `ok`, `images`, `failure`, `error`, `folder` | — |
-| `images` | satellite | `N PNG` | the products folder | as for the pass | — |
+| `pass` | satellite | the outcome, in the UI's language, then ` · ` and the antenna's name when one was said | the SatDump log when it failed | `ok`, `images`, `failure`, `error`, `folder`; `antenna` (`name`, `type`) and `antennaChanged` when an antenna was said | — |
+| `images` | satellite | `N PNG`, then ` · ` and the antenna's name | the products folder | as for the pass | — |
 | `aircraft` | callsign, or ICAO | `ICAO 4B1806` | — | `icao`, `callsign` | `aircraft:<UTC day>:<ICAO>` |
-| `recording` | file name | size | the `.cu8` | — | — |
+| `recording` | file name | size, then ` · ` and the antenna's name when one was said | the `.cu8` | `antenna` (`name`, `type`) when one was said | — |
 | `channel` | `PMR446 · channel 3` (or the frequency, for Found), in the UI's language | frequency, calls and airtime that day (`446.031 250 MHz · 3 calls · 00:42 on air`) | — | `list`, `channel`, `frequencyHz`, `calls`, `airtimeSeconds` | `channel:<UTC day>:<list>:<label>` |
 | `device` | rtl_433's model and the device's id (`Nexus-TH 165`); the row's time is when it was first heard that day | its latest readings and the messages heard that day (`21.4 °C · 56 % · battery ok · 12 messages`) | — | `model`, `id`, `channel`, `frequencyHz`, `readings` (rtl_433's fields, `-C si` units), `messages` | `device:<UTC day>:<model>[/<subtype>][/<channel>][/<id>]` |
 | `station` | the name the station sends by RDS (`ZARE FM`); the row's time is when the name first arrived that day | frequency, programme type and the latest radiotext (`99.600 000 MHz · Pop music · Now playing…`) | — | `pi` (four hex digits), `frequencyHz`, `name`, `pty` (0–31), `radiotext` | `station:<UTC day>:<frequency in Hz>:<PI>` |
 
-A new kind needs no migration (`kind` is text); an older Zarescope reading a `channel`, `device` or `station` row shows it as a pass.
+A new kind or a new `data` field needs no migration (`kind` is text, `data` is JSON; the antenna profile added fields this way); an older Zarescope reading a `channel`, `device` or `station` row shows it as a pass.
 
 **Exports.** CSV has the columns `time_utc,kind,title,detail,path,data`, every field quoted, CRLF line ends (RFC 4180). JSON is an array of objects with the same fields, with `data` embedded as an object. Both follow the filter shown, newest first.
 

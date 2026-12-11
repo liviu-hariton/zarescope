@@ -132,7 +132,8 @@ DiscoveryActions DiscoveryView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
         const std::string_view text = ui.tr(step.text);
         const float textW = textRight - textX;
         const float textH = ui.textSize(TypeRole::Body, text, textW).y;
-        ui.drawText(drawList, TypeRole::Body, ImVec2(textX, y + std::max(0.0F, (rowH - textH) * 0.5F)),
+        ui.drawText(drawList, TypeRole::Body,
+                    ImVec2(textX, y + std::max(0.0F, (rowH - textH) * 0.5F)),
                     ui.color(step.done ? "text/secondary" : "text/primary"), text, textW);
         y += std::max(rowH, textH) + gap;
     }
@@ -188,6 +189,22 @@ DiscoveryActions DiscoveryView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
             ui.drawText(drawList, TypeRole::Body, ImVec2(left, y), ui.color("text/secondary"),
                         ui.tr(entry.antenna), textW);
             y += ui.textSize(TypeRole::Body, ui.tr(entry.antenna), textW).y;
+            // From the antenna profile: which of the user's antennas suits it,
+            // with a check (DESIGN.md §2: the colour comes with its icon).
+            if (const PresetAntennaLine personal =
+                    state.antennaLine ? state.antennaLine(entry.presetId) : PresetAntennaLine{};
+                !personal.text.empty()) {
+                const std::string& line = personal.text;
+                y += ui.spacing("4");
+                const float lineH = ui.textSize(TypeRole::Body, "N").y;
+                ui.icon(drawList, personal.suits ? Icon::Check : Icon::Dot,
+                        ImVec2(left + kIconPx * 0.5F, y + lineH * 0.5F), kIconPx,
+                        ui.color(personal.suits ? "success" : "accent"));
+                const float indent = kIconPx + ui.spacing("8");
+                ui.drawText(drawList, TypeRole::Body, ImVec2(left + indent, y),
+                            ui.color("text/primary"), line, textW - indent);
+                y += ui.textSize(TypeRole::Body, line, textW - indent).y;
+            }
             y = std::max(y, top + ui.size("control")) + ui.spacing("24");
         }
     }

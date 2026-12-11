@@ -26,7 +26,8 @@ Any stick with an RTL2832U chip works: the RTL-SDR Blog V3 and V4, the Nooelec N
 | Gain | How strongly the tuner amplifies. More hears weaker signals, but strong nearby stations then overload it and spread across the spectrum. Auto lets the tuner decide; start there. |
 | Sample rate | How wide a slice of the spectrum the stick captures, in million samples per second (MS/s). 2.4 MS/s shows 2.4 MHz at once. Aircraft need 2 MS/s; the ADS-B preset sets it. |
 | Frequency correction (ppm) | Fixes a stick whose clock runs slightly fast or slow, so stations land where they should. Sticks with a TCXO (V3, V4) rarely need it. |
-| Bias-tee | Sends power up the antenna cable for an amplifier at the antenna. Off unless you turn it on, after a warning: on an ordinary antenna it does nothing, and on some equipment it can do harm. |
+| Bias-tee | Sends power up the antenna cable for an amplifier at the antenna. Off unless you turn it on, after a warning: on an ordinary antenna it does nothing, and on some equipment it can do harm. While an antenna marked as a short circuit for direct current (a QFH) is connected, it can't be turned on. |
+| Antenna | Which of your antennas is connected now (see Weather satellites › The antenna). Edit antennas… lists them. |
 
 <!-- id: spectrum -->
 ## Spectrum and waterfall
@@ -121,6 +122,16 @@ Turn on Record and decode passes automatically, and Zarescope handles each pass 
 
 This needs SatDump, installed separately: in Terminal, brew install --cask satdump, then Look for SatDump Again (Receiver menu). The Mac must stay awake and the receiver connected; a sleeping Mac misses passes. After a successful decode the recording is deleted (it is about 2 MB a second), unless Settings says to keep it.
 
+### The antenna
+
+With one receiver, one antenna is connected at a time, and a pass recorded on the wrong one comes out poor. Meteor-M wants a QFH or a V-dipole; a vertical antenna such as a discone or ground plane hears least straight overhead, where the best passes are.
+
+Tell Zarescope which antennas you have (Settings › Antennas, or Antenna in the receiver panel): a name, the type, the frequencies it is good for, its polarisation, and whether it is a short circuit for direct current. A new antenna starts from its type's usual values. Then mark the one connected now; changing it is a click in the receiver panel.
+
+From five minutes before a pass, if the connected antenna doesn't suit the satellite, a banner says so with the next step ("The connected antenna is Discone. For Meteor-M N2-4, switch to QFH or V-dipole."), and so do the notification and the next-pass card. Nothing stops the recording. When you have switched, I've switched… lets you pick the antenna now connected. For an antenna of type Other antenna, Zarescope can't tell, so it only says so and doesn't warn.
+
+The antenna is kept with each recording, in the pass's folder and in the journal, so you can compare results between antennas. Discover also says which of your antennas suits each preset. Without any antennas listed, none of this is shown.
+
 <!-- id: journal -->
 ## Journal
 
@@ -139,6 +150,7 @@ The Journal tab keeps what was received: every satellite pass and its outcome, t
 | Record and decode passes automatically | The same switch as in the Satellites tab. |
 | Keep pass recordings after decoding | Keeps the raw recording of a decoded pass, about 2 MB a second. |
 | Receiver | The sample rate a stick opens with, and its frequency correction. |
+| Antennas | Your antennas and the one connected now: see Weather satellites › The antenna. |
 | Data folder | Where recordings, images, the orbit cache and the journal go. Takes effect when Zarescope restarts. |
 | Language | English or Romanian. |
 | Online services | Space weather from NOAA: radio conditions in the status bar (R radio blackouts, S solar radiation, G geomagnetic storms, each 0–5, and the Kp index); on, and sends nothing about you. Compare satellite frequencies with SatNOGS: once a day, the Satellites tab warns when SatNOGS doesn't list a catalog frequency as active; on, and sends only the satellites' catalog numbers. Sky check with adsb.lol: while the Aircraft tab is open, it shows how many aircraft adsb.lol sees within 185 km and how many of them you receive, with the others as grey rings on the radar; off until you turn it on, because it sends the station's location rounded to about 10 km. Flight routes from adsb.im: where the aircraft on screen fly from and to, in their tooltips and (when adsb.im thinks it fits) on the radar; off until you turn it on, because it sends their callsigns and positions, unencrypted, as adsb.im asks. Map under the radar from OpenStreetMap: towns, roads and coastlines under the radar, so you can see where the aircraft are; off until you turn it on, because downloading the map around your station tells OpenStreetMap roughly where it is. The map is kept on your Mac and works offline once seen. |

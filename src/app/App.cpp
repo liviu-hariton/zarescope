@@ -45,12 +45,12 @@
 #include <algorithm>
 #include <array>
 #include <cfloat>
-#include <fstream>
-#include <sstream>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <fstream>
 #include <optional>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -357,9 +357,8 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
         s.updates = std::make_unique<UpdateChecker>(std::move(updates));
     }
 
-    s.shell.variant = options.variant.value_or(settings.theme == "light"
-                                                   ? theme::ThemeVariant::Light
-                                                   : theme::ThemeVariant::Dark);
+    s.shell.variant = options.variant.value_or(
+        settings.theme == "light" ? theme::ThemeVariant::Light : theme::ThemeVariant::Dark);
     s.shell.language = settings.language == "ro" ? ui::Language::Romanian : ui::Language::English;
     s.shell.textSize = settings.textSize;
     applyWindowLimits(s.window, interfaceScale(s.shell.textSize));
@@ -511,8 +510,8 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
             ui::MainWindowServices::LocateResult result;
             using From = platform::LocationResult::Error;
             using To = ui::MainWindowServices::LocateResult::Error;
-            result.error = found.error == From::None     ? To::None
-                           : found.error == From::Denied ? To::Denied
+            result.error = found.error == From::None       ? To::None
+                           : found.error == From::Denied   ? To::Denied
                            : found.error == From::Disabled ? To::Disabled
                                                            : To::Failed;
             result.latDeg = found.latDeg;
@@ -535,6 +534,11 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
         services.channelLists = std::move(*lists);
     } else {
         std::fprintf(stderr, "%s\n", error.c_str());  // the scanner's Bands page still works
+    }
+    if (auto types = device::loadAntennaTypes(paths.resources / "antenna_types.json", error)) {
+        services.antennaTypes = std::move(*types);
+    } else {
+        std::fprintf(stderr, "%s\n", error.c_str());  // the antenna profile stays off
     }
     if (auto presets = device::loadPresets(paths.resources / "presets.json", error)) {
         services.presets = std::move(*presets);

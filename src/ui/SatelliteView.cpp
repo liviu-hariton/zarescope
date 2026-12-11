@@ -68,7 +68,8 @@ SatelliteViewActions SatelliteView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
                                          const sat::SatelliteSnapshot& snapshot,
                                          const std::vector<sat::Satellite>& catalog,
                                          const app::AutomationStatus* automation,
-                                         const online::CatalogState* catalogCheck) {
+                                         const online::CatalogState* catalogCheck,
+                                         const AntennaNoticeFor& antennaNotice) {
     SatelliteViewActions actions;
     m_catalog = &catalog;
     m_catalogCheck = catalogCheck;
@@ -119,7 +120,9 @@ SatelliteViewActions SatelliteView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
         const bool willRecord = automation != nullptr && automation->enabled && handled &&
                                 handled->noradId == upcoming->noradId &&
                                 handled->pass.aos == upcoming->pass.aos;
-        drawCard(ui, ImVec2(pos.x, y), left, *upcoming, catalog, willRecord);
+        const std::optional<AntennaNotice> antenna =
+            antennaNotice ? antennaNotice(upcoming->noradId) : std::nullopt;
+        drawCard(ui, ImVec2(pos.x, y), left, *upcoming, catalog, willRecord, antenna, actions);
         y += m_cardHeight + gap;
     }
     drawPolar(ui, ImVec2(pos.x, y), ImVec2(left, pos.y + size.y - y), snapshot);
@@ -129,10 +132,10 @@ SatelliteViewActions SatelliteView::draw(UiKit& ui, ImVec2 pos, ImVec2 size,
     const float listWidth = size.x - left - gap;
     float listTop = pos.y;
     if (automation != nullptr) {
-        listTop += drawAutomation(ui, ImVec2(listX, listTop), listWidth, *automation, actions) + gap;
+        listTop +=
+            drawAutomation(ui, ImVec2(listX, listTop), listWidth, *automation, actions) + gap;
     }
-    drawPassList(ui, ImVec2(listX, listTop), ImVec2(listWidth, pos.y + size.y - listTop),
-                 snapshot);
+    drawPassList(ui, ImVec2(listX, listTop), ImVec2(listWidth, pos.y + size.y - listTop), snapshot);
     return actions;
 }
 
@@ -164,12 +167,12 @@ float SatelliteView::drawAutomation(UiKit& ui, ImVec2 pos, float width,
     const float iconGap = kIconPx + gap;
     const std::string_view missingText = ui.tr(StringId::SatDumpMissing);
     const std::string_view command = ui.tr(StringId::SatDumpInstallCommand);
-    const float missingH = missing ? ui.textSize(TypeRole::Body, missingText, inner - iconGap).y +
-                                         gap + ui.textSize(TypeRole::MonoData, command).y + gap +
-                                         rowH
-                                   : 0.0F;
-    const float height = pad + rowH + gap + helpH + (missing ? ui.spacing("12") + missingH : 0.0F) +
-                         pad;
+    const float missingH = missing
+                               ? ui.textSize(TypeRole::Body, missingText, inner - iconGap).y + gap +
+                                     ui.textSize(TypeRole::MonoData, command).y + gap + rowH
+                               : 0.0F;
+    const float height =
+        pad + rowH + gap + helpH + (missing ? ui.spacing("12") + missingH : 0.0F) + pad;
     const ImVec2 max(pos.x + width, pos.y + height);
     drawList.AddRectFilled(pos, max, ui.color("bg/surface"), ui.radius("lg"));
     drawList.AddRect(pos, max, ui.color("border/subtle"), ui.radius("lg"), ui.border());
@@ -223,7 +226,9 @@ float SatelliteView::drawAutomation(UiKit& ui, ImVec2 pos, float width,
 }
 
 void SatelliteView::drawCard(UiKit& ui, ImVec2 pos, float width, const sat::PlannedPass& next,
-                             const std::vector<sat::Satellite>& catalog, bool willRecord) {
+                             const std::vector<sat::Satellite>& catalog, bool willRecord,
+                             const std::optional<AntennaNotice>& antenna,
+                             SatelliteViewActions& actions) {
     ImDrawList& drawList = *ImGui::GetWindowDrawList();
     const float pad = ui.spacing("16");
     const float gap = ui.spacing("8");
@@ -236,8 +241,20 @@ void SatelliteView::drawCard(UiKit& ui, ImVec2 pos, float width, const sat::Plan
     const float dataH = ui.textSize(TypeRole::MonoData, "0").y;
     const float countdownH = ui.textSize(TypeRole::MonoFreqCompact, "0").y;
     const float tileH = ui.textSize(TypeRole::Caption, "N").y + ui.spacing("4") + dataH;
-    m_cardHeight = pad + captionH + gap + headingH + ui.spacing("4") + dataH + gap + countdownH + gap +
-                   kProgressHeight + ui.spacing("12") + tileH + pad;
+    m_cardHeight = pad + captionH + gap + headingH + ui.spacing("4") + dataH + gap + countdownH +
+                   gap + kProgressHeight + ui.spacing("12") + tileH + pad;
+    // The antenna line: an icon, the text wrapped beside it, and the button
+    // under it when the user should act.
+    const float iconIndent = kIconPx + gap;
+    const float noticeWidth = width - 2.0F * pad - iconIndent;
+    float noticeH = 0.0F;
+    if (antenna) {
+        noticeH = ui.textSize(TypeRole::Body, antenna->text, noticeWidth).y;
+        m_cardHeight += ui.spacing("12") + noticeH;
+        if (antenna->warn) {
+            m_cardHeight += gap + ui.size("control");
+        }
+    }
     const ImVec2 max(pos.x + width, pos.y + m_cardHeight);
     drawList.AddRectFilled(pos, max, ui.color("bg/surface"), ui.radius("lg"));
     drawList.AddRect(pos, max, ui.color("border/subtle"), ui.radius("lg"), ui.border());
@@ -304,6 +321,29 @@ void SatelliteView::drawCard(UiKit& ui, ImVec2 pos, float width, const sat::Plan
                     tiles[i].first);
         ui.drawText(drawList, TypeRole::MonoData, ImVec2(tx, y + captionH + ui.spacing("4")),
                     ui.color("text/primary"), tiles[i].second);
+    }
+    if (!antenna) {
+        return;
+    }
+    // DESIGN.md §2: a status colour always comes with its icon.
+    y += tileH + ui.spacing("12");
+    const Status status = antenna->warn    ? Status::Warning
+                          : antenna->suits ? Status::Success
+                                           : Status::Neutral;
+    const Icon icon = antenna->warn ? Icon::Alert : antenna->suits ? Icon::Check : Icon::Dot;
+    const float lineH = ui.textSize(TypeRole::Body, "N").y;
+    ui.icon(drawList, icon, ImVec2(x + kIconPx * 0.5F, y + lineH * 0.5F), kIconPx,
+            ui.color(status == Status::Neutral ? std::string_view("text/secondary")
+                                               : UiKit::statusToken(status)));
+    ui.drawText(drawList, TypeRole::Body, ImVec2(x + iconIndent, y),
+                ui.color(antenna->warn ? "text/primary" : "text/secondary"), antenna->text,
+                noticeWidth);
+    if (antenna->warn) {
+        y += noticeH + gap;
+        if (ui.button("##cardAntennaSwitch", ImVec2(x + iconIndent, y),
+                      ui.tr(StringId::AntennaSwitched), ButtonKind::Secondary)) {
+            actions.switchAntenna = antenna->alternatives;
+        }
     }
 }
 

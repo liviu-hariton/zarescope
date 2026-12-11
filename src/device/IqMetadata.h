@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "device/Antenna.h"
+
 #include <chrono>
 #include <cstdint>
 #include <filesystem>
@@ -33,6 +35,9 @@ struct IqMetadata {
     std::string device;                   // e.g. "RTL-SDR Blog V4 (R828D)"
     std::string software;                 // e.g. "Zarescope 0.2.0"
     std::optional<uint64_t> sampleCount;  // written when the recording ends
+    // The antenna the user said was connected when the recording began
+    // (Antenna.h); absent when they hadn't said.
+    std::optional<AntennaLabel> antenna;
 };
 
 // Serialises to the sidecar's JSON text (pretty-printed, stable key order).

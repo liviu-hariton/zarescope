@@ -74,6 +74,10 @@ struct PassOutcome {
     std::filesystem::path log;
     PassFailure failure = PassFailure::None;
     std::string error;  // English detail, for the log and the banner's tail
+    // The antenna the user said was connected at the end of the recording
+    // (nullopt: not said), and whether they changed it during the pass.
+    std::optional<device::AntennaLabel> antenna;
+    bool antennaChanged = false;
 };
 
 struct AutomationStatus {
@@ -87,10 +91,10 @@ struct AutomationStatus {
 };
 
 struct AutomationConfig {
-    std::filesystem::path recordings;  // pass recordings (baseband .cu8)
-    std::filesystem::path products;    // decoded images, one folder per pass
+    std::filesystem::path recordings;                      // pass recordings (baseband .cu8)
+    std::filesystem::path products;                        // decoded images, one folder per pass
     std::vector<std::filesystem::path> satDumpCandidates;  // platform::satDumpCandidates()
-    std::string software;  // written into the recording's sidecar
+    std::string software;                                  // written into the recording's sidecar
     // Less than this much recording isn't worth decoding.
     std::chrono::seconds minRecording{30};
     // Keep the baseband after a successful decode (it is ~2 MB/s).
@@ -125,6 +129,9 @@ public:
     // correction when a pass opens it, and whether to keep the baseband.
     void setPpm(int ppm) { m_config.ppm = ppm; }
     void setKeepBaseband(bool keep) { m_config.keepBaseband = keep; }
+    // The antenna the user says is connected (Antenna.h), kept with each
+    // pass. The UI calls it whenever that changes.
+    void setAntenna(std::optional<device::AntennaLabel> antenna) { m_antenna = std::move(antenna); }
     // A made-up pass, for trying the whole chain without waiting for a real
     // one (--simulate-pass). Joins the predicted passes.
     void addSimulatedPass(sat::PlannedPass pass);
@@ -170,6 +177,8 @@ private:
     sat::Clock::time_point m_recordingStart;
     bool m_stopRequested = false;
     std::filesystem::path m_recordingPath;
+    std::optional<device::AntennaLabel> m_antenna;         // connected now
+    std::optional<device::AntennaLabel> m_antennaAtStart;  // when recording began
     uint64_t m_bytes = 0;
     uint32_t m_recordRateSps = 0;
     std::vector<sat::PlannedPass> m_simulated;

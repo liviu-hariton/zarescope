@@ -100,6 +100,9 @@ std::string toJson(const IqMetadata& metadata) {
     if (metadata.sampleCount) {
         json["sampleCount"] = *metadata.sampleCount;
     }
+    if (metadata.antenna) {
+        json["antenna"] = {{"name", metadata.antenna->name}, {"type", metadata.antenna->type}};
+    }
     return json.dump(2) + "\n";
 }
 
@@ -146,6 +149,11 @@ std::optional<IqMetadata> metadataFromJson(std::string_view text, std::string& e
         metadata.software = json.value("software", "");
         if (json.contains("sampleCount")) {
             metadata.sampleCount = json["sampleCount"].get<uint64_t>();
+        }
+        // Optional (since 0.16.0): an object with a name and a type id.
+        if (json.contains("antenna") && json["antenna"].is_object()) {
+            metadata.antenna = AntennaLabel{.name = json["antenna"].value("name", ""),
+                                            .type = json["antenna"].value("type", "")};
         }
         return metadata;
     } catch (const ordered_json::exception& e) {

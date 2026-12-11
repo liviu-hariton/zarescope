@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include "device/Antenna.h"
+
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -44,11 +46,11 @@ struct Settings {
     std::string units = "metric";
     std::optional<StationSetting> station;
     double minElevationDeg = 20.0;
-    bool autoRecord = false;                  // start the pass scheduler with the app
-    bool keepBaseband = false;                // keep pass recordings after a decode
+    bool autoRecord = false;                    // start the pass scheduler with the app
+    bool keepBaseband = false;                  // keep pass recordings after a decode
     uint32_t defaultSampleRateSps = 2'400'000;  // when a stick is opened
-    int ppm = 0;                              // frequency correction for the stick
-    std::string dataFolder;  // empty = the default (Application Support/Zarescope)
+    int ppm = 0;                                // frequency correction for the stick
+    std::string dataFolder;      // empty = the default (Application Support/Zarescope)
     bool discoverySeen = false;  // the first run opens on Discovery
     // The update check (UpdateCheck.h): off unless turned on; when a check
     // last got through, and the newest version it announced ("" if none).
@@ -71,6 +73,9 @@ struct Settings {
     // release (online::kDefaultTileUrl); settings.json only, no control.
     bool onlineMap = false;
     std::string mapTileUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
+    // The user's antennas and the connected one (device/Antenna.h). Empty:
+    // the antenna profile is off and nothing is checked.
+    device::AntennaProfile antennas;
     bool operator==(const Settings&) const = default;
 };
 

@@ -37,6 +37,7 @@
 #include "store/Journal.h"
 #include "ui/AboutView.h"
 #include "ui/AircraftView.h"
+#include "ui/AntennaPanel.h"
 #include "ui/AppMenuModel.h"
 #include "ui/DiscoveryView.h"
 #include "ui/FrequencyDisplay.h"
@@ -52,8 +53,8 @@
 
 #include <filesystem>
 #include <functional>
-#include <optional>
 #include <map>
+#include <optional>
 #include <set>
 #include <string>
 
@@ -77,6 +78,9 @@ struct MainWindowServices {
     std::function<std::optional<std::filesystem::path>()> chooseRecording;
     std::string versionText;
     std::vector<device::Preset> presets;
+    // The antenna types (resources/antenna_types.json) for the antenna
+    // profile; empty if the file couldn't be read (the profile is then off).
+    std::vector<device::AntennaType> antennaTypes;
     // What frequencies are used for, for the scanner (empty if unreadable).
     device::BandPlan bandPlan;
     // The scanner's channel lists (empty if unreadable).
@@ -182,6 +186,18 @@ private:
     void drawSpectrumArea(ImVec2 origin, ImVec2 size);
     void drawAircraftArea(ImVec2 origin, ImVec2 size);
     void notifyUpcomingPasses();
+    // The antenna profile: hands the connected antenna to the receiver and
+    // the pass automation when it changes, and keeps bias-tee off on an
+    // antenna that shorts DC.
+    void syncAntenna();
+    // The predicted passes, plus the one the automation will record next if
+    // it isn't among them (a simulated pass).
+    [[nodiscard]] std::vector<sat::PlannedPass> passesToWatch() const;
+    // What to say about the connected antenna before a pass of `noradId`.
+    [[nodiscard]] std::optional<AntennaNotice> antennaNotice(uint32_t noradId) const;
+    // The pass within five minutes of AOS, or on now, that the antenna
+    // doesn't suit; for the banner.
+    [[nodiscard]] std::optional<std::pair<sat::PlannedPass, AntennaNotice>> antennaWarning() const;
     void updateAutomation();
     // Journal entries for what happened this frame (M6).
     void updateJournal();
@@ -256,8 +272,14 @@ private:
     adsb::AircraftStore m_aircraft;
     SatelliteView m_satelliteView;
     sat::SatelliteSnapshot m_satellites;
-    std::set<std::pair<uint32_t, int64_t>> m_notified;  // passes already announced
-    app::AutomationStatus m_automation;                  // this frame's
+    std::set<std::pair<uint32_t, int64_t>> m_notified;     // passes already announced
+    std::set<std::pair<uint32_t, int64_t>> m_notifiedAos;  // … and warned about at AOS
+    // The antenna profile on screen, and what was last handed on.
+    AntennaPanel m_antennaPanel;
+    bool m_antennaSynced = false;
+    std::optional<device::AntennaLabel> m_syncedAntenna;
+    std::pair<uint32_t, int64_t> m_dismissedAntennaPass{0, 0};  // its warning banner
+    app::AutomationStatus m_automation;                         // this frame's
     uint64_t m_notifiedOutcome = 0;   // serial of the last pass outcome notified
     uint64_t m_dismissedOutcome = 0;  // … and of the last one dismissed
     // Settings: the current ones, and the last ones handed to the store.
@@ -267,16 +289,17 @@ private:
     store::JournalService::Snapshot m_journal;
     JournalView m_journalView;
     uint64_t m_journaledOutcome = 0;
-    std::string m_journalDay;                          // aircraft rows are per UTC day
+    std::string m_journalDay;                             // aircraft rows are per UTC day
     std::map<uint32_t, std::string> m_journaledAircraft;  // ICAO → callsign written
-    std::filesystem::path m_trackedRecording;          // the recording being watched
-    bool m_trackedByUser = false;                      // … started by the user, not a pass
+    std::filesystem::path m_trackedRecording;             // the recording being watched
+    bool m_trackedByUser = false;                         // … started by the user, not a pass
     bool m_trackedDone = false;
+    std::optional<device::AntennaLabel> m_trackedAntenna;  // … and its antenna
     DiscoveryView m_discoveryView;
     ScannerView m_scannerView;
-    RdsView m_rdsView;           // the FM station's RDS, over the spectrum
-    std::string m_pendingScan;   // services.initialScan, until it starts
-    std::string m_pendingWatch;  // services.initialWatch, until it starts
+    RdsView m_rdsView;                    // the FM station's RDS, over the spectrum
+    std::string m_pendingScan;            // services.initialScan, until it starts
+    std::string m_pendingWatch;           // services.initialWatch, until it starts
     std::string m_pendingDevices;         // services.initialDevices, until it starts
     int64_t m_pendingListenHz = 0;        // services.initialListenHz, likewise
     integrations::Rtl433Status m_rtl433;  // this frame's

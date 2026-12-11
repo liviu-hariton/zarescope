@@ -77,7 +77,7 @@ minimum=$(plutil -extract LSMinimumSystemVersion raw "$app/Contents/Info.plist")
 codesign -d --entitlements - "$app" 2>/dev/null | grep -q personal-information.location ||
     fail "the location entitlement is missing"
 # 5. Everything the app reads at start-up is in the bundle.
-for file in zarescope.tokens.json presets.json sat_catalog.json Zarescope.icns \
+for file in zarescope.tokens.json presets.json sat_catalog.json antenna_types.json Zarescope.icns \
             fonts/Inter-Regular.ttf fonts/JetBrainsMonoNL-Regular.ttf \
             help/guide.en.md help/guide.ro.md; do
     [ -f "$app/Contents/Resources/$file" ] || fail "missing from the bundle: $file"

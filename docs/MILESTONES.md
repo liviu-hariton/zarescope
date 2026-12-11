@@ -184,6 +184,13 @@ SatDump 1.2.2 was installed with `brew install --cask satdump`, and its command 
   - banners for tuning, recording (with progress and Stop), saving, decoding (with SatDump's progress) and the result (Show in Finder / Show log).
 - [x] The app keeps App Nap off while automatic recording is on, and idle sleep off during a pass.
 - [x] `--simulate-pass SECONDS` runs the whole chain on a made-up pass.
+- [x] Antenna profile (added 2026-12-11, DECISIONS.md):
+  - `device/Antenna` (no UI): the types from `resources/antenna_types.json` (EN/RO), the rule that says whether an antenna suits a satellite or preset, and bias-tee refused on a DC-short antenna;
+  - `antennaTypes` in the satellite catalog (Meteor: QFH or V-dipole) and in the presets;
+  - the user's antennas and the connected one in `settings.json`, edited in an Antennas panel (Settings, and the receiver popover, where the connected one is picked next to bias-tee);
+  - before a pass the antenna doesn't suit: a warning banner from T−5 min, the 5-minute notification, a second one at AOS, "wrong antenna" on the REC banner, and a line on the next-pass card; "I've switched…" updates the connected antenna, and nothing blocks the recording. An "other" antenna only gets a line;
+  - the antenna in the recording's sidecar, in `pass.json` (also the one at the start, if the user switched during the pass) and in the journal;
+  - Discover says which of the user's antennas suits each preset.
 
 **Acceptance.**
 
@@ -191,13 +198,14 @@ SatDump 1.2.2 was installed with `brew install --cask satdump`, and its command 
 |---|---|
 | A simulated pass (fake clock + `FileSource` on a recording) triggers the recording and the decoding | ✅ `test_automation.cpp` runs it with a fake SatDump. In the app (`--open` on a 137.9 MHz recording, `--simulate-pass 60`), the real SatDump 1.2.2 ran on the 117 MB recording and reported no image, since it was noise, as expected. |
 | Live, a high pass produces an image with no intervention | ⏳ waits for the stick (and an antenna) |
+| Unit tests for the antenna–satellite rule and the bias-tee refusal with a DC-short antenna | ✅ `test_antenna.cpp` (types, rule, advice, presets, bias-tee, settings and sidecar round trips); `test_automation.cpp` checks the antenna in `pass.json` |
 
 **Left for later.**
 
 - Automatic recording is off at every start, until Settings are saved (M6). The products aren't in a journal yet (M6); `pass.json` holds what the journal will need. (Both done in M6.)
 - No real Meteor recording was available, so SatDump has decoded only noise through the app. The first real pass is the remaining check.
 - A Mac that sleeps misses passes. The app doesn't schedule wake-ups, which would need administrator rights.
-- **Antenna profile.** Added to M5 on 2026-12-11 (DECISIONS.md): the connected antenna checked against the satellite before AOS, bias-tee refused on a DC-short antenna, the antenna kept with each recording. Not built yet.
+- **Antenna profile.** Built 2026-12-11. The app trusts what the user says is connected; it can't tell the antenna from the signal.
 
 ## M6 — Journal, Discovery, settings ✅ in code (2026-11-12; the end-to-end acceptance with a live stick waits for it)
 

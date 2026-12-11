@@ -16,8 +16,10 @@
 
 #pragma once
 
+#include "ui/AntennaPanel.h"
 #include "ui/UiKit.h"
 
+#include <functional>
 #include <optional>
 #include <string>
 
@@ -27,6 +29,9 @@ struct DiscoveryState {
     bool hasStation = false;
     bool receiverRunning = false;  // a stick or a recording
     bool receiverIsDevice = false;
+    // The antenna profile's line for a preset ("Connected now: …, which
+    // suits this"), or empty; null without a profile.
+    std::function<PresetAntennaLine(std::string_view presetId)> antennaLine;
 };
 
 struct DiscoveryActions {

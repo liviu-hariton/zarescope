@@ -187,7 +187,8 @@ TEST_CASE("scheduler: only satellites that can be decoded are eligible") {
     noPipeline.satdumpPipeline.clear();
     auto noLrpt = meteor(3, "APT only");
     noLrpt.downlinks = {{137'100'000, "apt", 40'000}};
-    const sat::PassScheduler scheduler({inactive, noPipeline, noLrpt, meteor(59051, "Meteor-M N2-4")});
+    const sat::PassScheduler scheduler(
+        {inactive, noPipeline, noLrpt, meteor(59051, "Meteor-M N2-4")});
 
     CHECK_FALSE(scheduler.planFor(pass(1, "Old", 0min, 15min, 50)));
     CHECK_FALSE(scheduler.planFor(pass(2, "No pipeline", 0min, 15min, 50)));
@@ -205,14 +206,14 @@ TEST_CASE("scheduler: a pass is due from AOS while enough of it is left") {
     sat::PassScheduler scheduler({meteor(59051, "N2-4")});
     const std::vector passes{pass(59051, "N2-4", 10min, 14min, 60)};
 
-    CHECK_FALSE(scheduler.due(kT0, passes));               // before AOS
-    CHECK(scheduler.due(kT0 + 10min, passes));             // at AOS
-    CHECK(scheduler.due(kT0 + 21min, passes));             // late, 3 minutes left
-    CHECK_FALSE(scheduler.due(kT0 + 23min, passes));       // 1 minute left: not worth it
-    CHECK_FALSE(scheduler.due(kT0 + 25min, passes));       // over
+    CHECK_FALSE(scheduler.due(kT0, passes));          // before AOS
+    CHECK(scheduler.due(kT0 + 10min, passes));        // at AOS
+    CHECK(scheduler.due(kT0 + 21min, passes));        // late, 3 minutes left
+    CHECK_FALSE(scheduler.due(kT0 + 23min, passes));  // 1 minute left: not worth it
+    CHECK_FALSE(scheduler.due(kT0 + 25min, passes));  // over
     REQUIRE(scheduler.next(kT0, passes));
     CHECK(scheduler.next(kT0, passes)->pass.aos == kT0 + 10min);
-    CHECK_FALSE(scheduler.next(kT0 + 11min, passes));      // started already: not "next"
+    CHECK_FALSE(scheduler.next(kT0 + 11min, passes));  // started already: not "next"
 
     // A short pass (simulated) is due from its AOS through its first half.
     const std::vector shortPass{pass(59051, "N2-4", 0min, 1min, 60)};
@@ -301,8 +302,8 @@ TEST_CASE("process: output lines, exit code, a missing program") {
     CHECK(result.exitCode == 3);
     CHECK(lines == std::vector<std::string>{"one", "two", "three"});
 
-    const auto missing = platform::runProcess(dir.path / "no-such-program", {}, dir.path, 10s,
-                                              [](std::string_view) {}, cancel);
+    const auto missing = platform::runProcess(
+        dir.path / "no-such-program", {}, dir.path, 10s, [](std::string_view) {}, cancel);
     CHECK_FALSE(missing.started);
     CHECK_FALSE(missing.error.empty());
 }
@@ -311,8 +312,8 @@ TEST_CASE("process: a program that runs too long is stopped") {
     const TempDir dir;
     const std::atomic<bool> cancel{false};
     const auto start = std::chrono::steady_clock::now();
-    const auto result = platform::runProcess("/bin/sh", {"-c", "sleep 30"}, dir.path, 1s,
-                                             [](std::string_view) {}, cancel);
+    const auto result = platform::runProcess(
+        "/bin/sh", {"-c", "sleep 30"}, dir.path, 1s, [](std::string_view) {}, cancel);
     CHECK(result.timedOut);
     CHECK(std::chrono::steady_clock::now() - start < 10s);
 }
@@ -495,6 +496,8 @@ TEST_CASE("automation: a simulated pass is recorded from a file and decoded") {
     config.software = "Zarescope test";
     config.minRecording = 1s;
     app::PassAutomation automation(receiver, {meteor(59051, "Meteor-M N2-4")}, config);
+    // The antenna profile: the discone is connected when the pass starts.
+    automation.setAntenna(device::AntennaLabel{.name = "Discone", .type = "discone"});
 
     const std::vector passes{pass(59051, "Meteor-M N2-4", 1min, 12min, 72)};
     automation.update(kT0, passes);
@@ -518,6 +521,8 @@ TEST_CASE("automation: a simulated pass is recorded from a file and decoded") {
         automation.update(now, passes);
         return automation.status().bytesRecorded > 3'000'000;
     }));
+    // … and the user, warned, switches to the QFH during the pass.
+    automation.setAntenna(device::AntennaLabel{.name = "Roof QFH", .type = "qfh"});
 
     // LOS: stop, give the receiver back, decode.
     now = kT0 + 13min;
@@ -543,6 +548,13 @@ TEST_CASE("automation: a simulated pass is recorded from a file and decoded") {
     CHECK(info["noradId"] == 59051);
     CHECK(info["frequencyHz"] == 137'900'000);
     CHECK(info["recordingBytes"].get<uint64_t>() > 3'000'000);
+    // Both antennas are kept, so results can be compared between them.
+    REQUIRE(status.last->antenna);
+    CHECK(status.last->antenna->name == "Roof QFH");
+    CHECK(status.last->antennaChanged);
+    CHECK(info["antenna"]["name"] == "Roof QFH");
+    CHECK(info["antenna"]["type"] == "qfh");
+    CHECK(info["antennaAtStart"]["type"] == "discone");
     // The recording was decoded, so it was removed; the file being played stays.
     size_t leftover = 0;  // the fake SatDump's args.txt aside
     for (const auto& entry : fs::directory_iterator(config.recordings)) {
