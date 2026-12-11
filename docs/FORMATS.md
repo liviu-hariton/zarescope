@@ -320,7 +320,7 @@ Only `version` is read: three numbers, `major.minor.patch`. Other keys are ignor
 CREATE TABLE events (
     id       INTEGER PRIMARY KEY,
     time_utc TEXT NOT NULL,              -- ISO 8601 UTC with milliseconds; sorts as text
-    kind     TEXT NOT NULL,              -- pass, images, aircraft, recording, channel, device
+    kind     TEXT NOT NULL,              -- pass, images, aircraft, recording, channel, device, station
     title    TEXT NOT NULL,
     detail   TEXT NOT NULL DEFAULT '',
     path     TEXT NOT NULL DEFAULT '',   -- a file or folder, if any
@@ -339,8 +339,9 @@ CREATE INDEX events_kind_time ON events (kind, time_utc);
 | `recording` | file name | size | the `.cu8` | — | — |
 | `channel` | `PMR446 · channel 3` (or the frequency, for Found), in the UI's language | frequency, calls and airtime that day (`446.031 250 MHz · 3 calls · 00:42 on air`) | — | `list`, `channel`, `frequencyHz`, `calls`, `airtimeSeconds` | `channel:<UTC day>:<list>:<label>` |
 | `device` | rtl_433's model and the device's id (`Nexus-TH 165`); the row's time is when it was first heard that day | its latest readings and the messages heard that day (`21.4 °C · 56 % · battery ok · 12 messages`) | — | `model`, `id`, `channel`, `frequencyHz`, `readings` (rtl_433's fields, `-C si` units), `messages` | `device:<UTC day>:<model>[/<subtype>][/<channel>][/<id>]` |
+| `station` | the name the station sends by RDS (`ZARE FM`); the row's time is when the name first arrived that day | frequency, programme type and the latest radiotext (`99.600 000 MHz · Pop music · Now playing…`) | — | `pi` (four hex digits), `frequencyHz`, `name`, `pty` (0–31), `radiotext` | `station:<UTC day>:<frequency in Hz>:<PI>` |
 
-A new kind needs no migration (`kind` is text); an older Zarescope reading a `channel` or `device` row shows it as a pass.
+A new kind needs no migration (`kind` is text); an older Zarescope reading a `channel`, `device` or `station` row shows it as a pass.
 
 **Exports.** CSV has the columns `time_utc,kind,title,detail,path,data`, every field quoted, CRLF line ends (RFC 4180). JSON is an array of objects with the same fields, with `data` embedded as an object. Both follow the filter shown, newest first.
 

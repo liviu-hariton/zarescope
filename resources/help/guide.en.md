@@ -57,6 +57,8 @@ The listening frequency is the marker on the spectrum. Click the speaker button 
 
 The presets (the arrow next to the frequency, or Receiver › Tune To) set frequency, mode and bandwidth in one go.
 
+In WFM, most FM stations also send a little data with their sound (RDS): their name, a line of text (often the song playing), the kind of programme and the time. Zarescope shows it on a row above the spectrum once the whole name has arrived, which takes a few seconds on a clear station. A weak station may never get there. "Traffic report" lights up while the station is reading one. Each station heard this way gets a row in the journal, once a day.
+
 <!-- id: recording -->
 ## Recording and playback
 

@@ -4,11 +4,11 @@
 
 ## What it does
 
-- **Listen.** Live spectrum and waterfall; wideband FM, narrowband FM and AM, with squelch and presets. Tune by typing, scrolling or clicking; record raw IQ, or play a recording back.
+- **Listen.** Live spectrum and waterfall; wideband FM, narrowband FM and AM, with squelch and presets. Tune by typing, scrolling or clicking; record raw IQ, or play a recording back. On FM stations, the name, programme type and text they send (RDS).
 - **Aircraft.** ADS-B at 1090 MHz, decoded by Zarescope itself, in a table and on a radar around your station.
 - **Weather satellites.** Meteor-M passes predicted 48 hours ahead from CelesTrak's orbits, with a countdown, a polar plot and a notification. Turn on automatic recording and, at each pass, the app tunes the stick, records until the satellite sets and has [SatDump](https://www.satdump.org) turn the recording into images.
 - **Scanner.** Sweep a range wider than the stick sees at once and list what is on the air, named from a European band plan. Watch a list of channels at once (PMR446, LPD433, marine, or the voice signals a sweep found) and hear the busy one. List the sensors around you (weather stations, thermometers, tyre-pressure sensors, meters) with their readings, decoded by [rtl_433](https://github.com/merbanan/rtl_433) from a slice of Zarescope's own samples, so listening carries on. Digital and encrypted signals are labelled, never decoded.
-- **Journal.** Every pass, image, aircraft, watched channel and sensor (one row per day, with the day's counts) and recording, with search and CSV/JSON export.
+- **Journal.** Every pass, image, aircraft, watched channel, sensor and FM station (one row per day, with the day's counts) and recording, with search and CSV/JSON export.
 - **Online services.** Space weather from NOAA SWPC in the status bar, and a daily check of the satellite frequencies against SatNOGS; both send nothing about you. Two more are off until you turn them on, because they send something: a sky check with adsb.lol (the station's location, rounded to about 10 km) and flight routes from adsb.im (the callsigns and positions of the aircraft on screen). The [privacy page](https://zarescope.eu/privacy/) lists what goes where.
 - **Guidance.** The Discover tab says what to listen to and which antenna helps; the user guide is built in (Help, ⌘?). English and Romanian, dark and light.
 
@@ -48,6 +48,7 @@ open build/Zarescope.app --args --theme light
 # no stick? write a synthetic FM-band recording and play it:
 build/tools/zarescope-synth /tmp/fm.cu8 20
 open build/Zarescope.app --args --open /tmp/fm.cu8
+open build/Zarescope.app --args --open /tmp/fm.cu8 --listen 99.6   # a station with RDS
 # or six aircraft around a station, on the radar:
 build/tools/zarescope-synth /tmp/adsb.cu8 30 --adsb --station 44.4268,26.1025
 open build/Zarescope.app --args --open /tmp/adsb.cu8 --station 44.4268,26.1025

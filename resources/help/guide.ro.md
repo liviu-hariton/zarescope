@@ -57,6 +57,8 @@ Frecvența ascultată e marcajul de pe spectru. Butonul cu difuzorul deschide se
 
 Presetările (săgeata de lângă frecvență sau Receptor › Acordează pe) setează deodată frecvența, modul și lățimea de bandă.
 
+În WFM, majoritatea posturilor FM transmit odată cu sunetul și câteva date (RDS): numele lor, un rând de text (adesea melodia care rulează), genul programului și ora. Zarescope le arată pe un rând deasupra spectrului după ce a sosit tot numele, adică în câteva secunde pe un post clar. Un post slab poate să nu ajungă niciodată acolo. „Informații rutiere” se aprinde cât timp postul transmite așa ceva. Fiecare post auzit astfel primește un rând în jurnal, o dată pe zi.
+
 <!-- id: recording -->
 ## Înregistrarea și redarea
 

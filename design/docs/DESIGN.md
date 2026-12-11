@@ -270,3 +270,12 @@ The band survey (DECISIONS.md, 2026-12-11), between Satellites and Journal (⌘5
   - **Device table (compact rows, as tall as its rows, then it scrolls):** Device (body, rtl_433's model), ID (mono/data: `165 · ch 1`, an em dash when it has none), Readings (body, `21.4 °C · 56 % · battery ok`, clipped to the cell, every reading in the tooltip), SNR `19 dB` and Heard `3×` right-aligned mono, Last heard (a live dot and "just now" in live for 10 s, then "2 min ago" in secondary). Most recently heard first; header captions have tooltips.
 - **Watch these** (Bands page, secondary, left of Clear) hands the voice signals found to the Channels page as Found and starts watching them.
 - **Captions** are upper-cased with `upperCase()`, which handles the Romanian letters (every table now uses it).
+
+## 16. RDS on the Spectrum tab (added 2026-12-11)
+
+- **One row of the control height over the spectrum, only in wideband FM while the receiver runs** (the sky-check pattern, 16-px side padding, 8 px under it).
+- **Left:** the station's name in Heading, text/primary, exactly as sent (RDS has the cedilla Ş, so `ŞTIRI` keeps it); then its programme type in Label, text/secondary (translated, comma-below letters); then the radiotext in Body, text/secondary, clipped at the row's free width. 12 px between the three.
+- **Before the name:** "Listening for the station's name (RDS)…" in Body, text/secondary; after 15 s on one station without it, why it may not come (not sent, or too weak).
+- **Right:** a live chip with a dot, "Traffic report", while one is on air; a warning chip during an alarm (or its test); then `station clock 16:05` in mono/small, text/secondary.
+- **Tooltip** on the row: the whole radiotext, what RDS is, the station's code (four hex digits), whether it carries traffic reports, and its other frequencies.
+- **Journal:** the kind "FM station", a live dot like the other things heard on the air; the filter adds "FM".

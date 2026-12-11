@@ -40,6 +40,7 @@ These rules hold:
 |---|---|---|
 | `zarescope_dsp` | `SpscSlots`, `TripleBuffer`, `blackmanHarris`, `FftEngine` (KissFFT), `SpectrumAnalyzer`, the filters, `AudioDemodulator`, `SignalGenerator`, cu8 conversion | KissFFT |
 | `zarescope_adsb` | `ModeS`, `Cpr`, `ModeSDemodulator`, `AircraftStore`, `Encoder` | `zarescope_dsp` |
+| `zarescope_rds` | `Rds` (blocks, `BlockSync`, characters, the test encoder), `Demodulator`, `Station` | `zarescope_dsp` |
 | `zarescope_net` | `httpGet`: one small HTTPS download, size-capped, HTTPS-only redirects | libcurl (system) |
 | `zarescope_sat` | `SatCatalog`, `Orbit` (TLE, propagator, passes), `SatelliteService`, `PassScheduler` | sgp4, `zarescope_net`, nlohmann/json, `zarescope_device` (timestamps) |
 | `zarescope_audio` | `AudioOutput`, `AudioRing` | miniaudio |
@@ -116,6 +117,17 @@ The `AudioDemodulator` chain runs on the DSP thread:
 Settings travel from the UI to the DSP through a `TripleBuffer`. Offset, volume and squelch apply between blocks; a mode, bandwidth or rate change reconfigures the chain.
 
 `AudioOutput` (miniaudio) pulls from an `AudioRing` on its own real-time thread and keeps latency under 150 ms (see DECISIONS).
+
+## RDS (`src/decoders/rds`)
+
+In wideband FM, `AudioDemodulator::multiplex()` hands out the demodulated multiplex before de-emphasis, and the receiver's `rds::Demodulator` reads the station's data from it on the DSP thread (DECISIONS.md, 2026-12-11):
+
+1. **Shift and filter.** The 57 kHz subcarrier to 0 Hz, `DecimatingFir` stages to about 16 kS/s, a 2.6 kHz channel filter.
+2. **Carrier and timing.** A slow AGC, a Costas loop, a one-symbol matched filter and Gardner timing give the 2375 baud biphase symbols.
+3. **Bits.** Symbol pairs become bits, the pairing following the phase with more energy; differential decoding gives 1187.5 bit/s.
+4. **Blocks.** `BlockSync` finds the 26-bit blocks by their offset words, corrects bursts of 1–2 bits, and hands out whole groups.
+
+Groups go to the UI through an `SpscSlots` queue (`Receiver::drainRds`), tagged with the frequency being listened to; `ui::RdsView` folds them into an `rds::Station` (name, radiotext, programme type, traffic flags, other frequencies, clock) and ignores groups still queued from before a retune. `Rds.h` also encodes groups, for the tests, zarescope-synth and the simulated band only.
 
 ## ADS-B (`src/decoders/adsb`)
 
