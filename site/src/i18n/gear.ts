@@ -686,7 +686,7 @@ const en: Record<GearPageId, GearContent> & { ui: { gear: string; onThisPage: st
           ] },
           { h3: "One stick, one antenna at a time" },
           { p: "With one stick, only one antenna is connected at any moment. The simple answer is a manual A/B coaxial switch indoors: the discone on one side, the QFH on the other." },
-          { p: "Zarescope will get an antenna profile: you tell it which antenna is connected, and before a satellite pass it warns you if it isn't the right one; while a QFH is connected, it will keep Bias-tee off. It isn't in the app yet." },
+          { p: "Since version 0.16.0, Zarescope has an antenna profile: you tell it which antenna is connected, in the receiver panel, and before a satellite pass it warns you if it isn't the right one; while a QFH is connected, it keeps Bias-tee off." },
         ],
       },
       {
@@ -1251,7 +1251,7 @@ const ro: typeof en = {
           ] },
           { h3: "Un singur stick, o singură antenă odată" },
           { p: "Cu un singur stick, doar o antenă e conectată la un moment dat. Soluția simplă e un comutator coaxial A/B manual, montat în casă: discone‑ul pe o parte, QFH‑ul pe cealaltă." },
-          { p: "Zarescope va avea un profil de antenă: îi spui ce antenă e conectată, iar înainte de un pasaj de satelit te avertizează dacă nu e cea potrivită; cât timp e conectat un QFH, va ține Bias-tee oprit. Funcția nu e încă în aplicație." },
+          { p: "Din versiunea 0.16.0, Zarescope are un profil de antenă: îi spui în panoul receptorului ce antenă e conectată, iar înainte de un pasaj de satelit te avertizează dacă nu e cea potrivită; cât timp e conectat un QFH, ține Bias-tee oprit." },
         ],
       },
       {
