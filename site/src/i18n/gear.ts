@@ -15,6 +15,10 @@
 // - Quarter-wave lengths: 299.79 / f(MHz) / 4 metres. Radio horizon:
 //   d ≈ 4.12 (√h₁ + √h₂) km, heights in metres (standard 4/3-earth model).
 // - Cable losses: rounded from typical manufacturers' datasheets.
+// - What Zarescope is tested with: the V4 set from eMAG (its listing's
+//   contents: V4, the dipole kit above, RG174 cables, tripod, suction cup);
+//   what was checked live: docs/MILESTONES.md (M1, M2: 2026-12-10, gain
+//   12.5 dB clean, automatic gain clipped 48–73 % of samples on strong FM).
 // - Band plans: PMR446 (16 analogue channels, 446.00625–446.19375 MHz,
 //   ECC Decision (15)05), LPD433 (69 channels, 433.075–434.775 MHz),
 //   SRD 863–870 MHz, marine VHF channel 16 on 156.800 MHz.
@@ -52,6 +56,8 @@ export interface GearContent {
 const dipoleGuide = "https://www.rtl-sdr.com/using-our-new-dipole-antenna-kit/";
 const vDipoleGuide = "https://www.rtl-sdr.com/simple-noaameteor-weather-satellite-antenna-137-mhz-v-dipole/";
 const v4Page = "https://www.rtl-sdr.com/v4/";
+// The set the project bought (a plain product link: no price, no affiliate code).
+const ourKit = "https://www.emag.ro/set-dispozitiv-analiza-spectru-rtl-sdr-blog-v4-tuner-r828d-tcxo-1ppm-sdr-receptie-semnal-rf-scanner-radio-identificare-transmisii-wireless-kit-antena-cablu-3-metri-2-protectii-rfid-undershop-432411186/pd/DFHNPF3BM/";
 
 const en: Record<GearPageId, GearContent> & { ui: { gear: string; onThisPage: string; goals: string; more: string; basics: string; basicsSub: string } } = {
   ui: { gear: "Gear", onThisPage: "On this page", goals: "Pick what you want to receive", more: "More gear", basics: "Basics for every antenna", basicsSub: "lengths · cable · amplifiers · safety" },
@@ -78,6 +84,20 @@ const en: Record<GearPageId, GearContent> & { ui: { gear: string; onThisPage: st
           { p: "Most sticks come with the RTL-SDR Blog dipole kit, and it is enough for everything on these pages. It holds two long telescopic arms (`23 cm` to `1 m`), two short ones (`5` to `13 cm`), a base with `60 cm` of thin cable, a `3 m` extension, a small tripod and a suction cup for a window." },
           { p: "Each arm also has about `2 cm` of metal hidden inside the base: add it when you measure. The long arms cover FM, air traffic and satellites; the short ones cover walkie-talkies, sensors and aircraft at 1090 MHz. RTL-SDR Blog explains the kit in detail in [its dipole guide](" + dipoleGuide + ")." },
           { note: "The kit isn't made to stay outdoors: it isn't waterproof and it isn't grounded against lightning. Put it outside for a session, then bring it in.", label: "Careful" },
+        ],
+      },
+      {
+        id: "tested-with", title: "What Zarescope is tested with",
+        blocks: [
+          { p: "Zarescope is built and checked with exactly this kit: an RTL-SDR Blog V4 with its dipole, [the set we bought on eMAG](" + ourKit + "). Nothing on these pages assumes better gear." },
+          { table: { head: ["Part", "What it is"], rows: [
+            ["Receiver", "RTL-SDR Blog V4: R828D tuner, `1 ppm` TCXO, bias tee, SMA socket, aluminium case"],
+            ["Antenna", "the kit's dipole: two arms of `23 cm` to `1 m`, two of `5` to `13 cm`, a base with `60 cm` of RG174 cable"],
+            ["Cable and mounts", "a `3 m` RG174 extension, a small flexible tripod, a suction cup for a window"],
+            ["Computer", "MacBook Air M4, macOS"],
+          ] } },
+          { p: "Checked live so far, indoors with the dipole at a window: the spectrum, the waterfall and FM listening, clean at a gain of `12.5 dB`. On a strong station, automatic gain overloaded the stick (most samples clipped), which is why Zarescope warns when it happens. Aircraft, a real Meteor pass and the scanner are next; this list grows as each is checked." },
+          { p: "The V4 is no longer made, so the set may disappear from shops. The V3 works the same in Zarescope and is the one to buy today: see [what you need](/download/#req)." },
         ],
       },
       {
@@ -413,6 +433,20 @@ const ro: typeof en = {
           { p: "Cele mai multe stickuri vin cu kitul de dipol RTL-SDR Blog și e de ajuns pentru tot ce e pe aceste pagini. Are două brațe telescopice lungi (`23 cm` până la `1 m`), două scurte (`5` până la `13 cm`), o bază cu `60 cm` de cablu subțire, o prelungire de `3 m`, un trepied mic și o ventuză pentru geam." },
           { p: "Fiecare braț mai are aproximativ `2 cm` de metal ascuns în bază: adaugă-i când măsori. Brațele lungi acoperă FM, traficul aerian și sateliții; cele scurte, stațiile portabile, senzorii și avioanele pe 1090 MHz. RTL-SDR Blog explică pe larg kitul în [ghidul său despre dipol](" + dipoleGuide + ")." },
           { note: "Kitul nu e făcut să stea afară: nu e impermeabil și nu e protejat la trăsnet. Scoate-l afară pentru o sesiune, apoi adu-l înapoi.", label: "Atenție" },
+        ],
+      },
+      {
+        id: "tested-with", title: "Cu ce e testat Zarescope",
+        blocks: [
+          { p: "Zarescope e construit și verificat exact cu acest kit: un RTL-SDR Blog V4 cu dipolul lui, [setul cumpărat de noi de pe eMAG](" + ourKit + "). Nimic de pe aceste pagini nu presupune echipament mai bun." },
+          { table: { head: ["Piesa", "Ce este"], rows: [
+            ["Receptorul", "RTL-SDR Blog V4: tuner R828D, TCXO de `1 ppm`, bias tee, mufă SMA, carcasă de aluminiu"],
+            ["Antena", "dipolul din kit: două brațe de `23 cm` până la `1 m`, două de `5` până la `13 cm`, o bază cu `60 cm` de cablu RG174"],
+            ["Cablu și suporturi", "o prelungire RG174 de `3 m`, un trepied mic flexibil, o ventuză pentru geam"],
+            ["Calculatorul", "MacBook Air M4, macOS"],
+          ] } },
+          { p: "Verificat live până acum, în casă, cu dipolul la geam: spectrul, waterfall-ul și ascultarea FM, curată la un câștig de `12,5 dB`. Pe un post puternic, câștigul automat a suprasolicitat stickul (cele mai multe eșantioane tăiate), de aceea Zarescope avertizează când se întâmplă. Urmează avioanele, un pasaj Meteor real și scanerul; lista crește pe măsură ce fiecare e verificat." },
+          { p: "V4 nu se mai fabrică, așa că setul poate dispărea din magazine. V3 merge la fel în Zarescope și e cel de cumpărat azi: vezi [ce îți trebuie](/ro/descarca/#req)." },
         ],
       },
       {
