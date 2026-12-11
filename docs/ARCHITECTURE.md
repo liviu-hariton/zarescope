@@ -1,6 +1,6 @@
 # Zarescope architecture
 
-This describes what exists today: version 0.15.0, with all of v1 (M0–M7) and, from v2, the online services, the signal scanner, RDS and the map under the radar. Each milestone adds its part here when it lands ([MILESTONES.md](MILESTONES.md)).
+This describes what exists today: version 0.16.0, with all of v1 (M0–M7, including M5's antenna profile) and, from v2, the online services, the signal scanner, RDS and the map under the radar. Each milestone adds its part here when it lands ([MILESTONES.md](MILESTONES.md)).
 
 ## Threads and data flow
 
@@ -45,7 +45,7 @@ These rules hold:
 | `zarescope_online` | `OnlineData` (the services' answers), `OnlineService` (space weather, catalog check, sky check, routes), `Tiles` and `TileService` (the map) | `zarescope_adsb`, `zarescope_device` (timestamps), nlohmann/json, stb_image |
 | `zarescope_sat` | `SatCatalog`, `Orbit` (TLE, propagator, passes), `SatelliteService`, `PassScheduler` | sgp4, `zarescope_net`, nlohmann/json, `zarescope_device` (timestamps) |
 | `zarescope_audio` | `AudioOutput`, `AudioRing` | miniaudio |
-| `zarescope_device` | `SampleSource`, `RtlSdrSource`, `FileSource`, `IqMetadata`, `IqRecorder`, `DeviceIdentity`, `Presets`, `Receiver` | `zarescope_dsp`, `zarescope_audio`, librtlsdr (static), libusb (static), nlohmann/json |
+| `zarescope_device` | `SampleSource`, `RtlSdrSource`, `FileSource`, `IqMetadata`, `IqRecorder`, `DeviceIdentity`, `Presets`, `Antenna`, `Receiver` | `zarescope_dsp`, `zarescope_audio`, librtlsdr (static), libusb (static), nlohmann/json |
 | `zarescope_os` | `runProcess` and `StreamingProcess` (POSIX), where external tools live (macOS) | — |
 | `zarescope_integrations` | `SatDumpRunner`, `Rtl433Runner` | `zarescope_os`, `zarescope_device`, nlohmann/json |
 | `zarescope_store` | `Journal`, `JournalService` | SQLite (system), nlohmann/json, `zarescope_device` (timestamps) |
@@ -198,6 +198,10 @@ PassAutomation::update(now, passes)
   - **Output.** `AutomationStatus` for the UI. The last outcome carries a typed `PassFailure`, worded in both languages by the UI.
   - **Library.** It lives in `zarescope_appcore` so the tests can drive it.
 - **`platform::KeepAwake`.** NSProcessInfo activities: no App Nap while waiting, no idle sleep during a pass.
+- **The antenna profile.**
+  - `device::Antenna` holds the rules, with no UI: the types from `antenna_types.json`, whether an antenna suits a satellite or preset (`fitFor`, `adviseFor`), and `biasTeeAllowed`.
+  - The profile lives in `Settings`. Each frame `MainWindow::syncAntenna` hands the connected antenna to the `Receiver` (for the recording's sidecar) and to `PassAutomation` (for `pass.json` and the outcome), and turns bias-tee off if a DC-short antenna becomes the connected one.
+  - `ui::AntennaPanel` draws the Antennas panel, the receiver popover's picker and the switch list, and words the warnings; `MainWindow` shows them on the banners, in the notifications and on the next-pass card.
 
 ## Settings and the journal (M6)
 
@@ -307,6 +311,7 @@ How often the loop draws:
 | `test_audio.cpp` | FIR response; decimation; shifter; resampler; de-emphasis; **an FM tone demodulates back** (M2 acceptance) with neighbour rejection; NFM; AM; squelch |
 | `test_presets.cpp` | the shipped presets file; malformed files refused |
 | `test_sat.cpp` | the catalog; TLE parsing; **SGP4 against Vallado's verification values**; pass physics; **golden passes** (M4 acceptance); a never-setting orbit; the TLE cache |
+| `test_antenna.cpp` | the antenna types file; the antenna–satellite rule and the advice before a pass; presets' antennas; **bias-tee refused on a DC-short antenna** (M5 acceptance); the profile in settings and the sidecar |
 | `test_adsb.cpp` | **the Riddle's worked examples** (M3 acceptance); CRC and correction; Gillham altitude; encode → decode; the demodulator on noisy IQ across block edges; the store |
 
 `build/tests/zarescope_hardware_tests` needs a stick and is run by hand. It covers:

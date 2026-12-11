@@ -184,7 +184,7 @@ SatDump 1.2.2 was installed with `brew install --cask satdump`, and its command 
   - banners for tuning, recording (with progress and Stop), saving, decoding (with SatDump's progress) and the result (Show in Finder / Show log).
 - [x] The app keeps App Nap off while automatic recording is on, and idle sleep off during a pass.
 - [x] `--simulate-pass SECONDS` runs the whole chain on a made-up pass.
-- [x] Antenna profile (added 2026-12-11, DECISIONS.md):
+- [x] Antenna profile (added 2026-12-11, released in 0.16.0, DECISIONS.md):
   - `device/Antenna` (no UI): the types from `resources/antenna_types.json` (EN/RO), the rule that says whether an antenna suits a satellite or preset, and bias-tee refused on a DC-short antenna;
   - `antennaTypes` in the satellite catalog (Meteor: QFH or V-dipole) and in the presets;
   - the user's antennas and the connected one in `settings.json`, edited in an Antennas panel (Settings, and the receiver popover, where the connected one is picked next to bias-tee);
