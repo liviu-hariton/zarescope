@@ -40,9 +40,18 @@ const cm = 2, bench = 228;
 // The discone and QFH drawings: 2.4 and 3.3 px per cm, centred on x = 320.
 const dc = { disc: 26 * 2.4, base: 37.5 * 2.4, apex: 62, foot: 62 + 65 * 2.4 };
 const qf = { top: 30, d1: 32.3 * 3.3 / 2, d2: 30.7 * 3.3 / 2, h1: 73.4 * 3.3, h2: 69.8 * 3.3 };
+// The single mast, from the side: 1.5 px per cm along the mast (the 1090 MHz
+// ground plane drawn larger, or it would be a speck). The mast stands at x = 250.
+const mx = 250, ms = 1.5;
+const mq = { top: 36, half: 32.3 * ms / 2, h: 73.4 * ms };
+const mqBottom = mq.top + mq.h;
+const md = { disc: mqBottom + 100 * ms, halfDisc: 26 * ms, halfBase: 37.5 * ms };
+const mdApex = md.disc + 6, mdFoot = mdApex + 65 * ms;
+const mPlasticEnd = mdFoot + 107 * ms, mRoof = 640;
+const mgp = { x: mx + 40 * ms, y: 440 };
 const ticks: [number, string][] = [[100, "100 MHz"], [200, "200"], [500, "500"], [1000, "1 GHz"]];
 ---
-<svg class={`fig fig-${id}`} viewBox={{ lengths: "0 0 640 250", polarisation: "0 0 640 230", chain: "0 0 640 190", dipole: "0 0 640 300", "ground-plane": "0 0 640 270", "v-dipole": "0 0 640 280", bands: "0 0 640 210", "build-lineup": "0 0 640 300", discone: "0 0 640 330", qfh: "0 0 640 330" }[id]} role="img" aria-label={alt}>
+<svg class={`fig fig-${id}`} viewBox={{ lengths: "0 0 640 250", polarisation: "0 0 640 230", chain: "0 0 640 190", dipole: "0 0 640 300", "ground-plane": "0 0 640 270", "v-dipole": "0 0 640 280", bands: "0 0 640 210", "build-lineup": "0 0 640 300", discone: "0 0 640 330", qfh: "0 0 640 330", mast: "0 0 640 690" }[id]} role="img" aria-label={alt}>
   {id === "lengths" && (
     <g>
       {arms.map((cm, i) => {
@@ -202,6 +211,50 @@ const ticks: [number, string][] = [[100, "100 MHz"], [200, "200"], [500, "500"],
     </g>
   )}
 
+  {id === "mast" && (
+    <g>
+      <path class="ln thin" d={`M${mx - 10} ${mqBottom} V620 H24 M${mx - 16} ${mdFoot - 4} V626 H24 M${mx - 4} ${mgp.y + 3} H${mx - 22} V632 H24`} />
+      <rect class="pipe" x={mx - 4} y={mq.top - 10} width="8" height={mPlasticEnd - mq.top + 10} />
+      <rect class="metal" x={mx - 4} y={mPlasticEnd} width="8" height={mRoof - mPlasticEnd} />
+      <line class="ground" x1="210" y1={mRoof} x2="620" y2={mRoof} />
+
+      <path class="ant thin" d={`M${mx - mq.half} ${mq.top} H${mx + mq.half} M${mx - mq.half} ${mq.top} C${mx - mq.half} ${mq.top + 55} ${mx + mq.half} ${mq.top + 55} ${mx + mq.half} ${mqBottom} M${mx + mq.half} ${mq.top} C${mx + mq.half} ${mq.top + 55} ${mx - mq.half} ${mq.top + 55} ${mx - mq.half} ${mqBottom}`} />
+      <text class="lbl" x="300" y={mq.top + 50}>{l[0]}</text>
+      <text class="val" x="300" y={mq.top + 74}>{l[1]}</text>
+
+      <path class="ant thin" d={`M${mx - md.halfDisc} ${md.disc} H${mx + md.halfDisc}`} />
+      <ellipse class="guide" cx={mx} cy={md.disc} rx={md.halfDisc} ry="4" />
+      <path class="ant thin" d={[-1, -0.707, 0.707, 1].map((k) => `M${mx} ${mdApex} L${mx + k * md.halfBase} ${mdFoot}`).join(" ")} />
+      <ellipse class="guide" cx={mx} cy={mdFoot} rx={md.halfBase} ry="6" />
+      <text class="lbl" x="330" y={md.disc + 48}>{l[2]}</text>
+      <text class="val" x="330" y={md.disc + 72}>{l[3]}</text>
+
+      <path class="ln" d={`M${mx + 4} ${mgp.y} H${mgp.x}`} />
+      <path class="ant thin" d={`M${mgp.x} ${mgp.y} V${mgp.y - 16} M${mgp.x} ${mgp.y} l-11 11 M${mgp.x} ${mgp.y} l11 11`} />
+      <path class="measure" d={`M${mx} ${mgp.y + 20} H${mgp.x} M${mx} ${mgp.y + 14} V${mgp.y + 26} M${mgp.x} ${mgp.y + 14} V${mgp.y + 26}`} />
+      <text class="lbl" x="336" y={mgp.y - 4}>{l[4]}</text>
+      <text class="val" x="336" y={mgp.y + 24}>{l[5]}</text>
+
+      <path class="measure" d={`M170 ${mqBottom} V${md.disc} M162 ${mqBottom} H178 M162 ${md.disc} H178`} />
+      <text class="val" x="156" y={(mqBottom + md.disc) / 2 - 4} text-anchor="end">{l[6]}</text>
+      <text class="lbl small" x="156" y={(mqBottom + md.disc) / 2 + 20} text-anchor="end">{l[7]}</text>
+      <path class="measure" d={`M170 ${mdFoot} V${mPlasticEnd} M162 ${mdFoot} H178 M162 ${mPlasticEnd} H178`} />
+      <text class="val" x="156" y={(mdFoot + mPlasticEnd) / 2 - 4} text-anchor="end">{l[8]}</text>
+      <text class="lbl small" x="156" y={(mdFoot + mPlasticEnd) / 2 + 20} text-anchor="end">{l[9]}</text>
+
+      <path class="lead" d={`M${mx + 8} 500 H282 M${mx + 8} 600 H282`} />
+      <text class="lbl" x="290" y="505">{l[10]}</text>
+      <text class="lbl small" x="290" y="529">{l[11]}</text>
+      <text class="lbl small" x="290" y="605">{l[12]}</text>
+
+      <text class="lbl small" x={mx - 34} y="596" text-anchor="end">{l[13]}</text>
+      <rect class="box" x="160" y="612" width="40" height="28" rx="3" />
+      <path class="ln" d="M180 640 V662 M168 662 H192 M172 668 H188 M176 674 H184" />
+      <text class="lbl small" x="24" y="654">{l[14]}</text>
+      <text class="lbl small" x="200" y="676">{l[15]}</text>
+    </g>
+  )}
+
   {id === "bands" && (
     <g>
       <line class="ruler" x1="20" y1="100" x2="620" y2="100" />
@@ -253,15 +306,21 @@ const ticks: [number, string][] = [[100, "100 MHz"], [200, "200"], [500, "500"],
   .band rect { fill: var(--text-3); }
   .band text { font: 500 13px var(--sans); fill: var(--text-2); }
   .band .lead { stroke: var(--border-strong); stroke-width: 1; }
+  .pipe { fill: var(--raised); stroke: var(--text-3); stroke-width: 1.25; }
+  .metal { fill: var(--text-3); }
+  .lead { fill: none; stroke: var(--border-strong); stroke-width: 1; }
   .band.near rect { fill: var(--live); }
   .band.near text { fill: var(--text); }
   .band.sat rect { fill: var(--pass); }
   .band.sat text { fill: var(--pass); }
-  /* Phones: the drawing shrinks to about half, so its words grow to stay near 12 px. */
+  /* Phones: the drawing shrinks to about half, so its words grow to stay near 12 px.
+     The mast's values need .fig-mast in front to outrank the reading page's rule
+     for inline values (.gear .val); the other drawings keep their sizes. */
   @media (max-width: 680px) {
     .lbl { font-size: 22px; }
     .lbl.small { font-size: 20px; }
     .val { font-size: 21px; }
+    .fig-mast .val { font-size: 21px; }
     .tickl { font-size: 19px; }
     .band text { font-size: 20px; }
   }

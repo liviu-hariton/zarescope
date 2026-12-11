@@ -41,7 +41,7 @@ import { routes, type Lang } from "./ui";
 
 export type GearPageId = "gear" | "gear-fm-airband" | "gear-aircraft" | "gear-satellites" | "gear-scanning" | "gear-build";
 export type SceneId = "overview" | "fm" | "aircraft" | "satellites" | "scanning" | "build";
-export type FigureId = "lengths" | "polarisation" | "chain" | "dipole" | "ground-plane" | "v-dipole" | "bands" | "build-lineup" | "discone" | "qfh";
+export type FigureId = "lengths" | "polarisation" | "chain" | "dipole" | "ground-plane" | "v-dipole" | "bands" | "build-lineup" | "discone" | "qfh" | "mast";
 export type PartsId = "common" | "gp" | "v" | "disc" | "qfh" | "tools";
 
 export type Block =
@@ -658,6 +658,38 @@ const en: Record<GearPageId, GearContent> & { ui: { gear: string; onThisPage: st
         ],
       },
       {
+        id: "mast", title: "All antennas on a single mast",
+        blocks: [
+          { p: "One mast, on the roof or in the garden, can carry the antennas that stay outdoors. You need two of them, three at most, and the V-dipole isn't one of them." },
+          { h3: "How many antennas" },
+          { list: [
+            "The discone, the base antenna for the spectrum and for listening: FM, air traffic, 2 m, PMR446, sensors at 433 and 868 MHz, and aircraft at 1090 MHz over short distances.",
+            "The QFH, the final antenna for Meteor-M.",
+            "The V-dipole, the first step for Meteor and the reference to test the QFH against. It goes on the balcony, not on the shared mast, and can come down once the QFH works.",
+            "A 1090 MHz ground plane, optional: only if the discone receives aircraft over too short a range.",
+          ] },
+          { note: "Don't use the discone for satellites. A vertical antenna hears least straight above it, which is where the best passes go.", label: "Not for satellites" },
+          { h3: "Top to bottom" },
+          { figure: "mast", caption: "Schematic, from the side, roughly to scale. The cables run down the mast and through an earthed arrester before they enter the house.", labels: ["QFH", "73 cm", "discone", "Ø 75 cm", "ground plane, 1090 MHz", "arm 30–50 cm", "≥ 1 m", "λ/2 ≈ 1.1 m", "≥ 1 m", "no metal", "non-metal mast", "PVC, fibreglass, wood", "metal is fine here", "one RG6 per antenna", "to the stick", "lightning arrester, earthed"] },
+          { list: [
+            "The QFH at the top. It needs open sky more than any of the others, and nothing may shade it from above.",
+            "At least `1 m` of mast between the QFH and the discone, and more is better. Both work at 137 MHz, where half a wavelength is about `1.1 m` (λ = 300 / 137.9 ≈ `2.18 m`).",
+            "The discone below it.",
+            "The 1090 MHz ground plane, if you have one, on a side arm of `30–50 cm` or under the discone. At 1090 MHz λ ≈ `27.5 cm`, so a short distance is enough.",
+          ] },
+          { h3: "Mounting" },
+          { list: [
+            "A non-metal mast where the antennas are: PVC, fibreglass or wood. If the base is metal, keep at least the last metre under each antenna plastic: metal next to a vertical antenna bends its pattern.",
+            "A separate RG6 cable for each antenna. They can all run down the same pipe if they fit.",
+            "The QFH is about `73 cm` tall and the discone's cone `75 cm` across, so the mast must be rigid, ideally guyed, and checked in the wind.",
+            "A lightning arrester on each cable where it enters the house, connected to earth. For a mast on the roof it is mandatory, not optional.",
+          ] },
+          { h3: "One stick, one antenna at a time" },
+          { p: "With one stick, only one antenna is connected at any moment. The simple answer is a manual A/B coaxial switch indoors: the discone on one side, the QFH on the other." },
+          { p: "Zarescope will get an antenna profile: you tell it which antenna is connected, and before a satellite pass it warns you if it isn't the right one; while a QFH is connected, it will keep Bias-tee off. It isn't in the app yet." },
+        ],
+      },
+      {
         id: "safety", title: "Outdoors, safely",
         blocks: [
           { list: [
@@ -1188,6 +1220,38 @@ const ro: typeof en = {
           ] },
           { note: "Descrierile sensului de răsucire se contrazic des, iar un constructor a primit polarizarea inversă chiar urmând o schemă ([IK1YRC](https://www.qsl.net/ik1yrc/modifiche-all-antenna-qfh.html)). Compară QFH-ul cu dipolul în V pe un pasaj înalt: dacă QFH-ul iese clar mai slab, inversează legăturile de sus.", label: "Verifică polarizarea" },
           { note: "Fiecare buclă leagă conductorul central de tresă: QFH-ul e scurtcircuit în curent continuu. Cu el conectat, Bias-tee rămâne oprit în Zarescope.", label: "Atenție" },
+        ],
+      },
+      {
+        id: "mast", title: "Toate antenele pe un singur stâlp",
+        blocks: [
+          { p: "Un singur stâlp, pe acoperiș sau în curte, poate duce antenele care stau afară. Îți trebuie două, cel mult trei, iar dipolul în V nu e printre ele." },
+          { h3: "De câte antene ai nevoie" },
+          { list: [
+            "Discone‑ul, antena de bază pentru spectru și ascultare: FM, banda aeronautică, 2 m, PMR446, senzorii de 433 și 868 MHz și avioanele pe 1090 MHz, pe distanțe mici.",
+            "QFH‑ul, antena finală pentru Meteor-M.",
+            "Dipolul în V, primul pas pentru Meteor și referința cu care testezi QFH‑ul. Se pune pe balcon, nu pe stâlpul comun, și poate fi strâns după ce QFH‑ul merge.",
+            "Un ground plane pentru 1090 MHz, opțional: doar dacă discone‑ul prinde avioane pe o rază prea mică.",
+          ] },
+          { note: "Nu folosi discone‑ul pentru sateliți. O antenă verticală aude cel mai slab exact deasupra ei, adică acolo unde trec pasajele cele mai bune.", label: "Nu pentru sateliți" },
+          { h3: "Ordinea pe stâlp, de sus în jos" },
+          { figure: "mast", caption: "Schematic, din lateral, aproximativ la scară. Cablurile coboară pe stâlp și trec printr-un descărcător legat la pământ înainte să intre în casă.", labels: ["QFH", "73 cm", "discone", "Ø 75 cm", "ground plane, 1090 MHz", "braț 30–50 cm", "≥ 1 m", "λ/2 ≈ 1,1 m", "≥ 1 m", "fără metal", "stâlp nemetalic", "PVC, fibră de sticlă, lemn", "aici poate fi metal", "câte un RG6 pe antenă", "spre stick", "descărcător, legat la pământ"] },
+          { list: [
+            "QFH‑ul în vârf. Are cea mai mare nevoie de cer liber, iar nimic nu trebuie să-l umbrească de sus.",
+            "Cel puțin `1 m` de stâlp între QFH și discone, iar mai mult e mai bine. Amândouă lucrează pe 137 MHz, unde jumătate de lungime de undă are circa `1,1 m` (λ = 300 / 137,9 ≈ `2,18 m`).",
+            "Discone‑ul dedesubt.",
+            "Ground plane-ul de 1090 MHz, dacă îl ai, pe un braț lateral de `30–50 cm` sau sub discone. La 1090 MHz λ ≈ `27,5 cm`, așa că îi ajunge o distanță mică.",
+          ] },
+          { h3: "Reguli de montaj" },
+          { list: [
+            "Stâlp nemetalic în zona antenelor: PVC, fibră de sticlă sau lemn. Dacă baza e metalică, cel puțin ultimul metru de sub fiecare antenă trebuie să fie din plastic: metalul de lângă o antenă verticală îi deformează diagrama.",
+            "Un cablu RG6 separat pentru fiecare antenă. Pot coborî toate prin același tub, dacă încap.",
+            "QFH‑ul are cam `73 cm` înălțime, iar conul discone‑ului `75 cm` în diametru, așa că stâlpul trebuie să fie rigid, ideal ancorat, și verificat pe vânt.",
+            "Un descărcător de trăsnet pe fiecare cablu, acolo unde intră în casă, legat la pământ. Pentru un stâlp pe acoperiș e obligatoriu, nu opțional.",
+          ] },
+          { h3: "Un singur stick, o singură antenă odată" },
+          { p: "Cu un singur stick, doar o antenă e conectată la un moment dat. Soluția simplă e un comutator coaxial A/B manual, montat în casă: discone‑ul pe o parte, QFH‑ul pe cealaltă." },
+          { p: "Zarescope va avea un profil de antenă: îi spui ce antenă e conectată, iar înainte de un pasaj de satelit te avertizează dacă nu e cea potrivită; cât timp e conectat un QFH, va ține Bias-tee oprit. Funcția nu e încă în aplicație." },
         ],
       },
       {
