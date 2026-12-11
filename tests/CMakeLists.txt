@@ -13,6 +13,7 @@ add_executable(zarescope_tests
     test_smoke.cpp
     test_store.cpp
     test_adsb.cpp
+    test_rds.cpp
     test_audio.cpp
     test_automation.cpp
     test_design_tokens.cpp
@@ -31,7 +32,7 @@ add_executable(zarescope_tests
     test_ui_format.cpp
     test_strings_clock.cpp
     test_updates.cpp)
-target_link_libraries(zarescope_tests PRIVATE zarescope_ui zarescope_device zarescope_adsb zarescope_sat
+target_link_libraries(zarescope_tests PRIVATE zarescope_ui zarescope_device zarescope_adsb zarescope_rds zarescope_sat
     zarescope_appcore zarescope_store zarescope_integrations zarescope_os zarescope_net zarescope_online SQLite3::SQLite3
     doctest::doctest)
 target_compile_definitions(zarescope_tests PRIVATE

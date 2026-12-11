@@ -5,6 +5,7 @@
 #
 #   zarescope_dsp       FFT, spectrum, queues    → KissFFT
 #   zarescope_adsb      Mode S / ADS-B decoder   → zarescope_dsp
+#   zarescope_rds       RDS (FM station data)    → zarescope_dsp
 #   zarescope_net       small HTTPS downloads    → libcurl (system)
 #   zarescope_sat       catalog, TLE, SGP4, passes, pass scheduler → sgp4, zarescope_net
 #   zarescope_online    space weather, sky check, catalog check → zarescope_adsb,
@@ -62,6 +63,14 @@ target_link_libraries(zarescope_device
     PUBLIC zarescope_dsp zarescope_audio zarescope_adsb
     PRIVATE nlohmann_json::nlohmann_json zs_rtlsdr)
 zarescope_set_warnings(zarescope_device)
+
+add_library(zarescope_rds STATIC
+    decoders/rds/Demodulator.cpp
+    decoders/rds/Rds.cpp
+    decoders/rds/Station.cpp)
+target_include_directories(zarescope_rds PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+target_link_libraries(zarescope_rds PUBLIC zarescope_dsp)
+zarescope_set_warnings(zarescope_rds)
 
 add_library(zarescope_adsb STATIC
     decoders/adsb/AircraftStore.cpp

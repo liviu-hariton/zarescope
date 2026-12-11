@@ -9,6 +9,11 @@
 
 namespace zarescope::dsp {
 
+namespace {
+constexpr double kPilotHz = 19'000.0;
+constexpr double kRdsBitRate = 1187.5;  // 57 kHz / 48
+}  // namespace
+
 SignalGenerator::SignalGenerator(uint32_t sampleRateSps, float noiseRms, uint32_t seed)
     : m_sampleRateSps(sampleRateSps), m_noiseRms(noiseRms), m_rng(seed) {}
 
@@ -24,6 +29,19 @@ void SignalGenerator::generate(std::span<const Carrier> carriers, std::span<uint
             double phase = kTwoPi * c.offsetHz * t;
             if (c.deviationHz > 0.0 && c.toneHz > 0.0) {
                 phase += (c.deviationHz / c.toneHz) * std::sin(kTwoPi * c.toneHz * t);
+            }
+            if (c.pilotDeviationHz > 0.0) {
+                phase += (c.pilotDeviationHz / kPilotHz) * std::sin(kTwoPi * kPilotHz * t);
+            }
+            if (c.rdsDeviationHz > 0.0 && !c.rdsBits.empty()) {
+                // The bit now, and how far into it: one sine period a bit.
+                const double bits = t * kRdsBitRate;
+                const double whole = std::floor(bits);
+                const auto index = static_cast<size_t>(whole) % c.rdsBits.size();
+                const double level =
+                    (c.rdsBits[index] != 0 ? 1.0 : -1.0) * std::sin(kTwoPi * (bits - whole));
+                phase += (c.rdsDeviationHz / (3.0 * kPilotHz)) * level *
+                         std::sin(kTwoPi * 3.0 * kPilotHz * t);
             }
             double amplitude = c.amplitude;
             if (c.amDepth > 0.0F) {

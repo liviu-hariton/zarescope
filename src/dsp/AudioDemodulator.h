@@ -68,6 +68,11 @@ public:
     // the audio through.
     [[nodiscard]] float channelPowerDb() const { return m_channelPowerDb; }
     [[nodiscard]] bool squelchOpen() const { return m_squelchOpen; }
+    // Wideband FM: the last block's multiplex (the discriminator's output
+    // before de-emphasis, at channelRateHz(): audio, the 19 kHz pilot, the
+    // stereo difference signal and RDS on 57 kHz). Empty in other modes.
+    // Valid until the next process().
+    [[nodiscard]] std::span<const float> multiplex() const { return {m_mpx.data(), m_mpxCount}; }
 
 private:
     DemodSettings m_settings;
@@ -96,6 +101,8 @@ private:
     std::vector<Complex> m_stageB;
     std::vector<float> m_demod;
     std::vector<float> m_filtered;
+    std::vector<float> m_mpx;
+    size_t m_mpxCount = 0;
 };
 
 }  // namespace zarescope::dsp

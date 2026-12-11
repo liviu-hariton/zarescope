@@ -114,6 +114,8 @@ void AudioDemodulator::configure(uint32_t inputRateSps, uint32_t audioRateHz,
     m_stageB.assign(kMaxBlockSamples + 1, {});
     m_demod.assign(kMaxBlockSamples + 1, 0.0F);
     m_filtered.assign(kMaxBlockSamples + 1, 0.0F);
+    m_mpx.assign(m_settings.mode == DemodMode::Wfm ? kMaxBlockSamples + 1 : 0, 0.0F);
+    m_mpxCount = 0;
 }
 
 void AudioDemodulator::setOffset(double offsetHz) {
@@ -184,6 +186,10 @@ size_t AudioDemodulator::process(std::span<const uint8_t> iq, std::span<float> a
         }
         break;
     case DemodMode::Off: break;
+    }
+    if (m_settings.mode == DemodMode::Wfm) {
+        m_mpxCount = std::min(demod.size(), m_mpx.size());
+        std::copy_n(demod.begin(), m_mpxCount, m_mpx.begin());
     }
     m_deemphasis.process(demod);
 
