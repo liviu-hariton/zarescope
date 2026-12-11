@@ -197,6 +197,7 @@ SatDump 1.2.2 was installed with `brew install --cask satdump`, and its command 
 - Automatic recording is off at every start, until Settings are saved (M6). The products aren't in a journal yet (M6); `pass.json` holds what the journal will need. (Both done in M6.)
 - No real Meteor recording was available, so SatDump has decoded only noise through the app. The first real pass is the remaining check.
 - A Mac that sleeps misses passes. The app doesn't schedule wake-ups, which would need administrator rights.
+- **Antenna profile.** Added to M5 on 2026-12-11 (DECISIONS.md): the connected antenna checked against the satellite before AOS, bias-tee refused on a DC-short antenna, the antenna kept with each recording. Not built yet.
 
 ## M6 — Journal, Discovery, settings ✅ in code (2026-11-12; the end-to-end acceptance with a live stick waits for it)
 
