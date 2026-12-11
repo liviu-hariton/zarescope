@@ -2,6 +2,8 @@
 
 #include "device/Receiver.h"
 
+#include "decoders/rds/Demodulator.h"
+
 #include "device/FileSource.h"
 #include "dsp/ClipMeter.h"
 #include "dsp/SpectrumAnalyzer.h"
@@ -14,6 +16,7 @@ namespace {
 
 constexpr size_t kRowSlots = 64;     // ~2 s of waterfall at 30 rows/s
 constexpr size_t kAdsbSlots = 2048;  // a busy sky sends a few hundred messages a second
+constexpr size_t kRdsSlots = 256;    // about 11 groups a second
 // ADS-B decoding runs when 1090 MHz is this close to the centre.
 constexpr int64_t kAdsbFrequencyHz = 1'090'000'000;
 constexpr int64_t kAdsbToleranceHz = 250'000;
@@ -61,6 +64,7 @@ Receiver::Receiver()
       m_rows(kRowSlots, reserveRow),
       m_trace(reserveRow),
       m_adsb(kAdsbSlots),
+      m_rds(kRdsSlots),
       m_tap(kTapSlots, reserveTap) {
     m_control = std::thread([this] { controlLoop(); });
 }
@@ -358,6 +362,7 @@ ReceiverStatus Receiver::status() const {
     status.adsbMessages = m_adsbMessages.load(std::memory_order_relaxed);
     status.adsbRejected = m_adsbRejected.load(std::memory_order_relaxed);
     status.tapActive = m_tapActive.load(std::memory_order_relaxed);
+    status.rdsSynced = m_rdsSynced.load(std::memory_order_relaxed);
     status.tapDropped = m_tapDropped.load(std::memory_order_relaxed);
     return status;
 }
@@ -384,6 +389,16 @@ size_t Receiver::drainAdsb(const std::function<void(const AdsbMessage&)>& visit)
     while (AdsbMessage* message = m_adsb.beginRead()) {
         visit(*message);
         m_adsb.commitRead();
+        ++count;
+    }
+    return count;
+}
+
+size_t Receiver::drainRds(const std::function<void(const RdsMessage&)>& visit) {
+    size_t count = 0;
+    while (RdsMessage* message = m_rds.beginRead()) {
+        visit(*message);
+        m_rds.commitRead();
         ++count;
     }
     return count;
@@ -672,6 +687,13 @@ void Receiver::dspLoop() {
     m_clippedFraction.store(0.0F, std::memory_order_relaxed);
     m_overloaded.store(false, std::memory_order_relaxed);
 
+    // RDS, while listening in wideband FM: configured with the demodulator
+    // (it reads its multiplex), started over when the station changes.
+    rds::Demodulator rdsDemodulator;
+    std::array<rds::Group, 8> rdsGroups{};
+    int64_t rdsFrequencyHz = 0;
+    m_rdsSynced.store(false, std::memory_order_relaxed);
+
     // ADS-B.
     adsb::ModeSDemodulator adsbDemodulator;
     std::vector<adsb::RawMessage> adsbFound;
@@ -794,6 +816,10 @@ void Receiver::dspLoop() {
             if (demodReady) {
                 demodulator.configure(rate, audioRate, demod);
                 audioBuffer.assign(demodulator.maxAudioSamples(kBlockBytes), 0.0F);
+                if (demod.mode == dsp::DemodMode::Wfm) {
+                    rdsDemodulator.configure(demodulator.channelRateHz(), kBlockBytes / 2 + 1);
+                    rdsFrequencyHz = 0;
+                }
             }
         }
         // ADS-B, when the source is set up for it.
@@ -841,6 +867,25 @@ void Receiver::dspLoop() {
             m_audio->ring().write(std::span<const float>(audioBuffer.data(), n));
             m_channelPowerDb.store(demodulator.channelPowerDb(), std::memory_order_relaxed);
             m_squelchOpen.store(demodulator.squelchOpen(), std::memory_order_relaxed);
+        }
+        if (demodReady && demod.mode == dsp::DemodMode::Wfm) {
+            const int64_t stationHz = center + std::llround(demod.offsetHz);
+            if (stationHz != rdsFrequencyHz) {
+                rdsDemodulator.reset();  // another station
+                rdsFrequencyHz = stationHz;
+            }
+            const size_t groups = rdsDemodulator.process(demodulator.multiplex(), rdsGroups);
+            for (size_t g = 0; g < groups; ++g) {
+                if (RdsMessage* slot = m_rds.beginWrite()) {
+                    slot->group = rdsGroups[g];
+                    slot->frequencyHz = stationHz;
+                    slot->time = block->firstSampleUtc;
+                    m_rds.commitWrite();
+                }
+            }
+            m_rdsSynced.store(rdsDemodulator.synced(), std::memory_order_relaxed);
+        } else {
+            m_rdsSynced.store(false, std::memory_order_relaxed);
         }
         m_blocks.commitRead();
     }

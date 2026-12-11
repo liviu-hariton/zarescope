@@ -141,7 +141,8 @@ MainWindow::MainWindow(const theme::DesignTokens& tokens, const Typography& typo
       m_scannerView(&m_services.bandPlan, &m_services.channelLists),
       m_pendingScan(m_services.initialScan),
       m_pendingWatch(m_services.initialWatch),
-      m_pendingDevices(m_services.initialDevices) {
+      m_pendingDevices(m_services.initialDevices),
+      m_pendingListenHz(m_services.initialListenHz) {
     m_services.receiver->setTraceSmoothing(m_traceSmoothing);
     m_settings = m_services.settings;
     m_savedSettings = m_settings;
@@ -319,6 +320,18 @@ void MainWindow::pullData() {
         }
         m_pendingDevices.clear();
     }
+    // --listen: an FM station, once a source runs.
+    if (m_pendingListenHz != 0 && m_status.state == ReceiverState::Running &&
+        !m_sourceKey.empty()) {
+        if (m_status.tunable) {
+            listenAt(m_pendingListenHz, dsp::DemodMode::Wfm);
+        } else {
+            setMode(dsp::DemodMode::Wfm);
+            tuneTo(m_pendingListenHz);
+            m_tab = Tab::Spectrum;
+        }
+        m_pendingListenHz = 0;
+    }
     // The scanner's hops, whichever tab is open.
     receiver.drainSurvey([this](const device::SurveyStep& step) { m_scannerView.addStep(step); });
     if (receiver.latestTrace(m_trace)) {
@@ -332,6 +345,15 @@ void MainWindow::pullData() {
     receiver.drainAdsb(
         [this, now](const device::AdsbMessage& m) { m_aircraft.update(m.message, now); });
     m_aircraft.expire(now);
+    // RDS: what the station being listened to in wideband FM says.
+    const bool fmListening =
+        m_status.state == ReceiverState::Running && m_demod.mode == dsp::DemodMode::Wfm;
+    m_rdsView.tunedTo(fmListening ? m_vfoHz : 0);
+    receiver.drainRds([this](const device::RdsMessage& m) {
+        if (m_rdsView.add(m)) {
+            recordStation(m.time);
+        }
+    });
     // When the source becomes ready for ADS-B (the preset, or a 1090 MHz
     // recording), show the aircraft. Only on that change, never against
     // the user's own choice afterwards.
@@ -649,6 +671,38 @@ void MainWindow::stopDevices() {
         m_services.rtl433->stop();
     }
     m_scannerView.devices().setListening(0);
+}
+
+// One journal row per FM station per UTC day (key: day, frequency, PI):
+// its name, and its frequency, programme type and latest radiotext.
+void MainWindow::recordStation(std::chrono::system_clock::time_point time) {
+    if (m_services.journal == nullptr) {
+        return;
+    }
+    const rds::Station& station = m_rdsView.station();
+    const int64_t frequencyHz = m_rdsView.frequencyHz();
+    std::string detail = formatFrequency(frequencyHz);
+    if (station.pty() > 0) {
+        detail += " · " + std::string(m_ui.tr(static_cast<StringId>(
+                              static_cast<int>(StringId::Pty1) + station.pty() - 1)));
+    }
+    if (!station.radiotext().empty()) {
+        detail += " · " + station.radiotext();
+    }
+    store::JournalEvent entry;
+    entry.kind = store::EventKind::Station;
+    entry.timeUtc = time;
+    entry.title = station.name();
+    entry.detail = std::move(detail);
+    entry.data = nlohmann::json{{"pi", std::format("{:04X}", station.pi())},
+                                {"frequencyHz", frequencyHz},
+                                {"name", station.name()},
+                                {"pty", station.pty()},
+                                {"radiotext", station.radiotext()}}
+                     .dump();
+    entry.key = std::format("station:{:%F}:{}:{:04X}", std::chrono::floor<std::chrono::days>(time),
+                            frequencyHz, station.pi());
+    m_services.journal->add(entry);
 }
 
 void MainWindow::updateDevices() {
@@ -1647,6 +1701,14 @@ void MainWindow::drawDiscoveryArea(ImVec2 origin, ImVec2 size) {
 }
 
 void MainWindow::drawSpectrumArea(ImVec2 origin, ImVec2 size) {
+    // In wideband FM, what the station says (RDS) on a row over the plot.
+    if (m_demod.mode == dsp::DemodMode::Wfm && m_status.state == ReceiverState::Running) {
+        const float pad = m_ui.spacing("16");
+        const float used =
+            m_rdsView.draw(m_ui, ImVec2(origin.x + pad, origin.y), size.x - 2.0F * pad);
+        origin.y += used;
+        size.y -= used;
+    }
     if (auto tuned = m_spectrum.draw(m_ui, origin, size, vfo()); tuned && userMayControl()) {
         tuneTo(*tuned);
     }

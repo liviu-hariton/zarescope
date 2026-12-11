@@ -42,6 +42,7 @@
 #include "ui/Guide.h"
 #include "ui/HelpView.h"
 #include "ui/JournalView.h"
+#include "ui/RdsView.h"
 #include "ui/SatelliteView.h"
 #include "ui/ScannerView.h"
 #include "ui/SpectrumView.h"
@@ -98,6 +99,9 @@ struct MainWindowServices {
     // runs (--devices: 433 or 868), or empty.
     integrations::Rtl433Runner* rtl433 = nullptr;
     std::string initialDevices;
+    // An FM station to listen to as soon as a source runs (--listen), in
+    // Hz, or 0.
+    int64_t initialListenHz = 0;
     // Automatic pass recording (M5); null without a satellite catalog.
     app::PassAutomation* automation = nullptr;
     // Shows a file or folder in Finder.
@@ -236,6 +240,7 @@ private:
     // device into the journal, one row per device per UTC day.
     void startDevices(int64_t frequencyHz);
     void stopDevices();
+    void recordStation(std::chrono::system_clock::time_point time);
     void updateDevices();
     [[nodiscard]] Vfo vfo() const;
 
@@ -265,9 +270,11 @@ private:
     bool m_trackedDone = false;
     DiscoveryView m_discoveryView;
     ScannerView m_scannerView;
+    RdsView m_rdsView;           // the FM station's RDS, over the spectrum
     std::string m_pendingScan;   // services.initialScan, until it starts
     std::string m_pendingWatch;  // services.initialWatch, until it starts
     std::string m_pendingDevices;         // services.initialDevices, until it starts
+    int64_t m_pendingListenHz = 0;        // services.initialListenHz, likewise
     integrations::Rtl433Status m_rtl433;  // this frame's
     // The channel watch: where it last put the VFO (another value means the
     // user tuned away) and when it started.

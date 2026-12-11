@@ -14,6 +14,9 @@
 //   device     one row per device rtl_433 decoded per day (key
 //              "device:<day>:<device>"), with its latest readings and
 //              messages
+//   station    one row per FM station heard with RDS per day (key
+//              "station:<day>:<frequency>:<PI>"), with its name and latest
+//              radiotext
 //
 // Counted rows: a keyed event can name number fields of its data to add to
 // the stored row's (a channel's calls, a device's messages), and rebuild
@@ -51,10 +54,10 @@ namespace zarescope::store {
 
 using Clock = std::chrono::system_clock;
 
-enum class EventKind { Pass, Images, Aircraft, Recording, Channel, Device };
+enum class EventKind { Pass, Images, Aircraft, Recording, Channel, Device, Station };
 
 std::string_view kindName(
-    EventKind kind);  // "pass", "images", "aircraft", "recording", "channel", "device"
+    EventKind kind);  // "pass", "images", "aircraft", "recording", "channel", "device", "station"
 std::optional<EventKind> parseKind(std::string_view name);
 
 struct JournalEvent {

@@ -17,6 +17,8 @@
 //                        pmr446, lpd433 or marine (resources/channels.json)
 //   --devices 433|868    start listening for devices (rtl_433, installed
 //                        separately) once a receiver runs
+//   --listen MHZ         listen to the FM station at MHZ (wideband FM) once a
+//                        source runs, e.g. --listen 99.6
 //   --print-menus        print the menu bar (English) and exit
 //   --simulate-pass SECONDS
 //                        a made-up Meteor pass from 20 s after start-up, recorded
@@ -27,7 +29,9 @@
 #include "ui/AppMenuModel.h"
 #include "ui/ScannerView.h"
 
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <exception>
 #include <string_view>
 
@@ -93,6 +97,15 @@ bool parseArguments(int argc, char** argv, zarescope::app::Options& options) {
                 return false;
             }
             options.devices = std::string(band);
+        } else if (arg == "--listen" && i + 1 < argc) {
+            const std::string text = argv[++i];
+            char* end = nullptr;
+            const double mhz = std::strtod(text.c_str(), &end);
+            if (end == text.c_str() || *end != '\0' || mhz < 24.0 || mhz > 1766.0) {
+                std::fprintf(stderr, "--listen takes a frequency in MHz, e.g. 99.6\n");
+                return false;
+            }
+            options.listenHz = std::llround(mhz * 1e6);
         } else if (arg == "--simulate-band") {
             options.simulateBand = true;
         } else if (arg == "--print-menus") {

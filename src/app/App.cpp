@@ -467,6 +467,7 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
     services.initialScan = options.scan;
     services.initialWatch = options.watch;
     services.initialDevices = options.devices;
+    services.initialListenHz = options.listenHz;
     services.saveAutoRecord = !options.simulatePassSeconds.has_value();
     services.chooseExportFile = [](const std::string& name) {
         return platform::chooseExportFile(name);

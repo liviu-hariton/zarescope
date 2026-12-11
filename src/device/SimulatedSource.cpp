@@ -2,6 +2,7 @@
 
 #include "device/SimulatedSource.h"
 
+#include "decoders/rds/Rds.h"
 #include "device/RtlSdrSource.h"
 
 #include <algorithm>
@@ -13,6 +14,13 @@
 #include <numeric>
 
 namespace zarescope::device {
+
+namespace {
+// What a broadcast station adds to its audio: the stereo pilot at 10 % of
+// the 75 kHz deviation, RDS at about 4 % (stations use 2–5 kHz).
+constexpr double kPilotDeviationHz = 7'500.0;
+constexpr double kRdsDeviationHz = 3'000.0;
+}  // namespace
 
 std::vector<double> nexusKeying(uint8_t id, int channel, int temperatureTenthsC, int humidity) {
     // Layout as rtl_433's nexus.c documents it (IIIIIIII B0CC TTTTTTTTTTTT
@@ -108,7 +116,13 @@ void SimulatedSource::run(BlockQueue& queue) {
             if (tx.periodSeconds > 0.0 && std::fmod(t, tx.periodSeconds) >= tx.onSeconds) {
                 continue;  // keyed off
             }
-            carriers.push_back({offset, tx.amplitude, tx.deviationHz, tx.toneHz, tx.amDepth});
+            dsp::Carrier carrier{offset, tx.amplitude, tx.deviationHz, tx.toneHz, tx.amDepth};
+            if (!tx.rdsBits.empty()) {
+                carrier.pilotDeviationHz = kPilotDeviationHz;
+                carrier.rdsDeviationHz = kRdsDeviationHz;
+                carrier.rdsBits = tx.rdsBits;
+            }
+            carriers.push_back(carrier);
         }
         generator.generate(carriers, buffer);
         addKeyed(buffer, centre, t);
@@ -170,11 +184,37 @@ void SimulatedSource::addKeyed(std::vector<uint8_t>& buffer, int64_t centre, dou
 
 std::vector<SimulatedTransmitter> SimulatedSource::demoBand() {
     std::vector<SimulatedTransmitter> band;
-    // FM radio: a few strong stations.
+    // FM radio: a few strong stations, three of them with RDS (made-up
+    // names; ŞTIRI uses one of RDS's Romanian letters).
     for (const int64_t f :
          {88'600'000LL, 91'400'000LL, 95'800'000LL, 99'100'000LL, 104'300'000LL}) {
         band.push_back({f, 0.12F, 75'000.0, 1000.0, 0.0F, 0.0, 0.0, {}});
     }
+    const auto withRds = [&band](int64_t frequencyHz, const rds::StationInfo& station) {
+        for (SimulatedTransmitter& tx : band) {
+            if (tx.frequencyHz == frequencyHz) {
+                tx.rdsBits = rds::demoTransmission(station);
+            }
+        }
+    };
+    withRds(88'600'000, {.pi = 0xE1A1,
+                         .pty = 10,
+                         .tp = false,
+                         .ta = false,
+                         .ps = "ZARE FM",
+                         .rt = "Zarescope demo band: simulated stations"});
+    withRds(95'800'000, {.pi = 0xE1A2,
+                         .pty = 1,
+                         .tp = true,
+                         .ta = true,
+                         .ps = "ŞTIRI",
+                         .rt = "Clear skies tonight, good for a satellite pass"});
+    withRds(104'300'000, {.pi = 0xE1A3,
+                          .pty = 14,
+                          .tp = false,
+                          .ta = false,
+                          .ps = "CLASIC",
+                          .rt = "Now playing: a 1 kHz tone"});
     // Air traffic control, AM, on and off.
     band.push_back({118'100'000, 0.04F, 0.0, 800.0, 0.6F, 4.0, 11.0, {}});
     band.push_back({127'830'000, 0.03F, 0.0, 600.0, 0.6F, 3.0, 17.0, {}});

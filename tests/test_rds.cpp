@@ -10,6 +10,7 @@
 #include "decoders/rds/Station.h"
 #include "dsp/AudioDemodulator.h"
 #include "dsp/SignalGenerator.h"
+#include "ui/RdsView.h"
 
 #include <doctest/doctest.h>
 
@@ -352,4 +353,32 @@ TEST_CASE("rds: an FM station with RDS through the wideband FM demodulator") {
     CHECK(station.pi() == 0xC201);
     CHECK(station.name() == "ZARE FM");
     CHECK(station.radiotext() == "Listen to the sky");
+}
+
+TEST_CASE("rds view: the station's clock, and groups from before a retune") {
+    using namespace std::chrono;
+    const rds::ClockTime clock{sys_days{year{2026} / December / 11} + 23h + 40min, 120};
+    CHECK(ui::stationClockText(clock) == "01:40");  // past midnight, local time
+    CHECK(ui::stationClockText({clock.utc, -210}) == "20:10");
+
+    const rds::StationInfo s = zare();
+    ui::RdsView view;
+    view.tunedTo(99'600'000);
+    const auto message = [](const rds::Group& g, int64_t hz) {
+        return device::RdsMessage{.group = g, .frequencyHz = hz, .time = {}};
+    };
+    // Still queued from the station before: ignored.
+    for (int seg = 0; seg < 4; ++seg) {
+        CHECK_FALSE(view.add(message(rds::psGroup(s, seg), 99'100'000)));
+    }
+    CHECK_FALSE(view.station().heard());
+    bool changed = false;
+    for (int seg = 0; seg < 4; ++seg) {
+        changed = view.add(message(rds::psGroup(s, seg), 99'600'000)) || changed;
+    }
+    CHECK(changed);  // the name arrived: a journal update
+    CHECK(view.station().name() == "ZARE FM");
+    CHECK_FALSE(view.add(message(rds::psGroup(s, 0), 99'600'000)));  // nothing new
+    view.tunedTo(0);                                                 // not in wideband FM any more
+    CHECK(view.station().name().empty());
 }

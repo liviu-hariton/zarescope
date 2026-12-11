@@ -47,6 +47,8 @@ struct Options {
     std::string watch;
     // Start listening for devices at start-up (433 or 868; needs rtl_433).
     std::string devices;
+    // Listen to an FM station at start-up, in Hz (wideband FM); 0 = no.
+    int64_t listenHz = 0;
 };
 
 class App {

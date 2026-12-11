@@ -9,8 +9,9 @@
 //   open build/Zarescope.app --args --open OUT.cu8
 //
 // Default: the FM broadcast band around 100 MHz at 2.4 MS/s: a few wideband
-// FM stations of different strengths (75 kHz deviation), one that fades in
-// and out, a narrow unmodulated carrier and receiver noise.
+// FM stations of different strengths (75 kHz deviation; 99.6 and 99.1 MHz
+// with a stereo pilot and RDS), one that fades in and out, a narrow
+// unmodulated carrier and receiver noise.
 //
 // --adsb: 1090 MHz at 2 MS/s with six aircraft flying around the station
 // (default 44.4268 N, 26.1025 E), each sending positions twice a second,
@@ -20,6 +21,7 @@
 #include "decoders/adsb/Cpr.h"
 #include "decoders/adsb/Demodulator.h"
 #include "decoders/adsb/Encoder.h"
+#include "decoders/rds/Rds.h"
 #include "device/IqMetadata.h"
 #include "dsp/IqConvert.h"
 #include "dsp/SignalGenerator.h"
@@ -180,10 +182,37 @@ int main(int argc, char** argv) {
     constexpr uint32_t kRate = 2'400'000;
     constexpr int64_t kCenter = 100'000'000;
 
-    // Stations at their offsets from 100.000 MHz, like a real FM dial.
+    // Stations at their offsets from 100.000 MHz, like a real FM dial; the
+    // two strongest send RDS (made-up names) with a stereo pilot.
+    const std::vector<uint8_t> zare =
+        rds::demoTransmission({.pi = 0xE1A1,
+                               .pty = 10,
+                               .tp = false,
+                               .ta = false,
+                               .ps = "ZARE FM",
+                               .rt = "A synthetic recording from zarescope-synth"});
+    const std::vector<uint8_t> cer =
+        rds::demoTransmission({.pi = 0xE1A4,
+                               .pty = 16,
+                               .tp = true,
+                               .ta = false,
+                               .ps = "CER FM",
+                               .rt = "Weather: clear skies, light wind"});
     const std::vector<dsp::Carrier> stations{
-        {.offsetHz = -900'000.0, .amplitude = 0.10F, .deviationHz = 75'000.0, .toneHz = 900.0},
-        {.offsetHz = -400'000.0, .amplitude = 0.30F, .deviationHz = 75'000.0, .toneHz = 1300.0},
+        {.offsetHz = -900'000.0,
+         .amplitude = 0.10F,
+         .deviationHz = 75'000.0,
+         .toneHz = 900.0,
+         .pilotDeviationHz = 7'500.0,
+         .rdsDeviationHz = 3'000.0,
+         .rdsBits = cer},
+        {.offsetHz = -400'000.0,
+         .amplitude = 0.30F,
+         .deviationHz = 75'000.0,
+         .toneHz = 1300.0,
+         .pilotDeviationHz = 7'500.0,
+         .rdsDeviationHz = 3'000.0,
+         .rdsBits = zare},
         {.offsetHz = 300'000.0, .amplitude = 0.05F, .deviationHz = 60'000.0, .toneHz = 700.0},
         {.offsetHz = 800'000.0, .amplitude = 0.18F, .deviationHz = 75'000.0, .toneHz = 2100.0},
         {.offsetHz = 120'000.0, .amplitude = 0.02F},  // a narrow carrier

@@ -60,7 +60,7 @@ add_library(zarescope_device STATIC
     device/SampleSource.cpp
     device/SimulatedSource.cpp)
 target_link_libraries(zarescope_device
-    PUBLIC zarescope_dsp zarescope_audio zarescope_adsb
+    PUBLIC zarescope_dsp zarescope_audio zarescope_adsb zarescope_rds
     PRIVATE nlohmann_json::nlohmann_json zs_rtlsdr)
 zarescope_set_warnings(zarescope_device)
 
@@ -162,6 +162,7 @@ add_library(zarescope_ui STATIC
     ui/AppMenuModel.cpp
     ui/ChannelView.cpp
     ui/DeviceView.cpp
+    ui/RdsView.cpp
     ui/Guide.cpp
     ui/HelpView.cpp
     ui/theme/PlotTheme.cpp

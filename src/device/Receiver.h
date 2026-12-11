@@ -22,6 +22,7 @@
 
 #include "audio/AudioOutput.h"
 #include "decoders/adsb/Demodulator.h"
+#include "decoders/rds/Rds.h"
 #include "device/FileSource.h"
 #include "device/IqRecorder.h"
 #include "device/RtlSdrSource.h"
@@ -107,6 +108,9 @@ struct ReceiverStatus {
     // slices flow; slices dropped because nobody drained them in time.
     bool tapActive = false;
     uint64_t tapDropped = 0;
+    // RDS: decoding runs while listening in wideband FM; whether it has
+    // found the station's data stream.
+    bool rdsSynced = false;
 };
 
 // True when the IQ tap can cut its slice around `frequencyHz` from a capture
@@ -136,6 +140,14 @@ inline constexpr size_t kMaxSurveyFftSize = 1024;
 // One decoded Mode S message and when it arrived.
 struct AdsbMessage {
     adsb::RawMessage message;
+    std::chrono::system_clock::time_point time;
+};
+
+// One RDS group from the station being listened to, with its frequency
+// (the centre plus the VFO offset): a new frequency is another station.
+struct RdsMessage {
+    rds::Group group;
+    int64_t frequencyHz = 0;
     std::chrono::system_clock::time_point time;
 };
 
@@ -205,6 +217,9 @@ public:
 
     // Calls `visit` for every ADS-B message decoded since the last call.
     size_t drainAdsb(const std::function<void(const AdsbMessage&)>& visit);
+
+    // Calls `visit` for every RDS group decoded since the last call.
+    size_t drainRds(const std::function<void(const RdsMessage&)>& visit);
 
     // Calls `visit` for every tap slice since the last call. Unlike the
     // other results, one consumer thread of the caller's choice (the
@@ -309,6 +324,10 @@ private:
     std::atomic<uint64_t> m_adsbMessages{0};
     std::atomic<uint64_t> m_adsbRejected{0};
     std::atomic<bool> m_squelchOpen{false};
+
+    // RDS: DSP thread → UI.
+    dsp::SpscSlots<RdsMessage> m_rds;
+    std::atomic<bool> m_rdsSynced{false};
 
     // The IQ tap: its frequency (0 = off) → DSP thread → its consumer.
     std::atomic<int64_t> m_tapHz{0};

@@ -38,7 +38,10 @@ struct SimulatedTransmitter {
     // On-off keying, from the start of each period: on for keying[0]
     // seconds, off for keying[1], on for keying[2]… (replaces onSeconds;
     // the carrier is plain, without FM or AM).
-    std::vector<double> keying;
+    std::vector<double> keying{};
+    // FM broadcast: RDS bits (rds::demoTransmission), sent with a 19 kHz
+    // pilot; empty = none.
+    std::vector<uint8_t> rdsBits{};
 };
 
 // The keying of a Nexus-style thermometer's message (a format many cheap
