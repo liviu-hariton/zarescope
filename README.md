@@ -14,7 +14,7 @@
 
 ## Status
 
-**Version 0.14.0** is the latest release: every v1 milestone (M0–M7) is built and tested on synthetic signals, recordings and a simulated satellite pass with the real SatDump, and the online services, the scanner and RDS are in.
+**Version 0.15.0** is the latest release: every v1 milestone (M0–M7) is built and tested on synthetic signals, recordings and a simulated satellite pass with the real SatDump, and the online services, the scanner, RDS and the map under the radar are in.
 
 With a live receiver (an RTL-SDR Blog V4), the spectrum, waterfall and listening (M1, M2) are checked; aircraft (M3), a real Meteor pass (M5), the end-to-end first use (M6) and the scanner are still to be checked live. [docs/MILESTONES.md](docs/MILESTONES.md) has the criterion-by-criterion state.
 
