@@ -33,9 +33,16 @@ const bands: Band[] = [
   { lo: 1089, hi: 1091, label: 9, kind: "other", row: 2 },
 ];
 const rowY = [34, 58, 148, 172];
+
+// The build page's line-up: the four antennas at one scale (2 px per cm),
+// standing on a common bench at y = 228, without their masts.
+const cm = 2, bench = 228;
+// The discone and QFH drawings: 2.4 and 3.3 px per cm, centred on x = 320.
+const dc = { disc: 26 * 2.4, base: 37.5 * 2.4, apex: 62, foot: 62 + 65 * 2.4 };
+const qf = { top: 30, d1: 32.3 * 3.3 / 2, d2: 30.7 * 3.3 / 2, h1: 73.4 * 3.3, h2: 69.8 * 3.3 };
 const ticks: [number, string][] = [[100, "100 MHz"], [200, "200"], [500, "500"], [1000, "1 GHz"]];
 ---
-<svg class={`fig fig-${id}`} viewBox={{ lengths: "0 0 640 250", polarisation: "0 0 640 230", chain: "0 0 640 190", dipole: "0 0 640 300", "ground-plane": "0 0 640 270", "v-dipole": "0 0 640 280", bands: "0 0 640 210" }[id]} role="img" aria-label={alt}>
+<svg class={`fig fig-${id}`} viewBox={{ lengths: "0 0 640 250", polarisation: "0 0 640 230", chain: "0 0 640 190", dipole: "0 0 640 300", "ground-plane": "0 0 640 270", "v-dipole": "0 0 640 280", bands: "0 0 640 210", "build-lineup": "0 0 640 300", discone: "0 0 640 330", qfh: "0 0 640 330" }[id]} role="img" aria-label={alt}>
   {id === "lengths" && (
     <g>
       {arms.map((cm, i) => {
@@ -139,6 +146,62 @@ const ticks: [number, string][] = [[100, "100 MHz"], [200, "200"], [500, "500"],
     </g>
   )}
 
+  {id === "build-lineup" && (
+    <g>
+      <line class="ground" x1="20" y1={bench} x2="620" y2={bench} />
+      <path class="ln" d={`M80 ${bench - 13} V${bench}`} />
+      <path class="ant thin" d={`M80 ${bench - 13} V${bench - 13 - 6.9 * cm} M80 ${bench - 13} l${-4.9 * cm} ${4.9 * cm} M80 ${bench - 13} l${4.9 * cm} ${4.9 * cm}`} />
+      <path class="ln" d={`M240 ${bench - 14} V${bench}`} />
+      <path class="ant thin" d={`M${240 - 45.9 * cm} ${bench - 28} L240 ${bench - 14} L${240 + 45.9 * cm} ${bench - 28}`} />
+      <path class="ln" d={`M420 ${bench - 65 * cm - 6} V${bench}`} />
+      <path class="ant thin" d={`M${420 - 26 * cm} ${bench - 65 * cm - 4} H${420 + 26 * cm}`} />
+      <path class="ant thin" d={[-37.5, -26.5, 26.5, 37.5].map((x) => `M420 ${bench - 65 * cm} L${420 + x * cm} ${bench}`).join(" ")} />
+      <ellipse class="guide" cx="420" cy={bench} rx={37.5 * cm} ry="6" />
+      <path class="ln" d={`M575 ${bench - 73.4 * cm - 4} V${bench}`} />
+      <path class="ant thin" d={`M${575 - 16.15 * cm} ${bench - 73.4 * cm} H${575 + 16.15 * cm} M${575 - 16.15 * cm} ${bench - 73.4 * cm} C${575 - 16.15 * cm} ${bench - 36 * cm} ${575 + 16.15 * cm} ${bench - 36 * cm} ${575 + 16.15 * cm} ${bench} M${575 + 16.15 * cm} ${bench - 73.4 * cm} C${575 + 16.15 * cm} ${bench - 36 * cm} ${575 - 16.15 * cm} ${bench - 36 * cm} ${575 - 16.15 * cm} ${bench}`} />
+      {[80, 240, 420, 575].map((x, i) => (
+        <g>
+          <text class="lbl" x={x} y={bench + 30} text-anchor="middle">{l[i]}</text>
+          <text class="val" x={x} y={bench + 54} text-anchor="middle">{l[i + 4]}</text>
+        </g>
+      ))}
+    </g>
+  )}
+
+  {id === "discone" && (
+    <g>
+      <path class="ln" d="M320 44 V300" />
+      <rect class="base" x="312" y="40" width="16" height="22" rx="2" />
+      <path class="ant thin" d={`M${320 - dc.disc} 52 H${320 + dc.disc}`} />
+      <ellipse class="guide" cx="320" cy="52" rx={dc.disc} ry="5" />
+      <path class="ant thin" d={[-1, -0.707, 0.707, 1].map((k) => `M320 ${dc.apex} L${320 + k * dc.base} ${dc.foot}`).join(" ")} />
+      <ellipse class="guide" cx="320" cy={dc.foot} rx={dc.base} ry="10" />
+      <text class="val" x="320" y="28" text-anchor="middle">{l[0]}</text>
+      <text class="val" x="262" y="140" text-anchor="end">{l[1]}</text>
+      <path class="ln thin" d="M320 102 A40 40 0 0 0 340 96.6" />
+      <text class="lbl small" x="352" y="104">{l[2]}</text>
+      <text class="lbl small" x={330 + dc.disc} y="64">{l[3]}</text>
+      <path class="measure" d={`M440 ${dc.apex} V${dc.foot} M432 ${dc.apex} H448 M432 ${dc.foot} H448`} />
+      <text class="val" x="456" y="143">{l[4]}</text>
+      <text class="lbl small" x="320" y={dc.foot + 36} text-anchor="middle">{l[5]}</text>
+      <text class="lbl small" x="320" y="322" text-anchor="middle">{l[6]}</text>
+    </g>
+  )}
+
+  {id === "qfh" && (
+    <g>
+      <path class="ln" d={`M320 ${qf.top - 12} V${qf.top + qf.h1 + 18}`} />
+      <path class="ant thin" d={`M${320 - qf.d1} ${qf.top} H${320 + qf.d1} M${320 - qf.d1} ${qf.top + qf.h1} H${320 + qf.d1} M${320 - qf.d1} ${qf.top} C${320 - qf.d1} ${qf.top + 120} ${320 + qf.d1} ${qf.top + 122} ${320 + qf.d1} ${qf.top + qf.h1} M${320 + qf.d1} ${qf.top} C${320 + qf.d1} ${qf.top + 120} ${320 - qf.d1} ${qf.top + 122} ${320 - qf.d1} ${qf.top + qf.h1}`} />
+      <path class="ant dashed" d={`M${320 - qf.d2} ${qf.top} C${320 - qf.d2} ${qf.top + 115} ${320 + qf.d2} ${qf.top + 117} ${320 + qf.d2} ${qf.top + qf.h2} M${320 + qf.d2} ${qf.top} C${320 + qf.d2} ${qf.top + 115} ${320 - qf.d2} ${qf.top + 117} ${320 - qf.d2} ${qf.top + qf.h2} M${320 - qf.d2} ${qf.top + qf.h2} H${320 + qf.d2}`} />
+      <path class="measure" d={`M232 ${qf.top} V${qf.top + qf.h1} M224 ${qf.top} H240 M224 ${qf.top + qf.h1} H240`} />
+      <text class="val" x="222" y={qf.top + qf.h1 / 2 + 5} text-anchor="end">{l[0]}</text>
+      <path class="measure" d={`M408 ${qf.top} V${qf.top + qf.h2} M400 ${qf.top} H416 M400 ${qf.top + qf.h2} H416`} />
+      <text class="val" x="418" y={qf.top + qf.h2 / 2 + 5}>{l[1]}</text>
+      <text class="val" x="320" y={qf.top - 16} text-anchor="middle">{l[2]}</text>
+      <text class="lbl small" x="320" y="322" text-anchor="middle">{l[3]}</text>
+    </g>
+  )}
+
   {id === "bands" && (
     <g>
       <line class="ruler" x1="20" y1="100" x2="620" y2="100" />
@@ -172,6 +235,8 @@ const ticks: [number, string][] = [[100, "100 MHz"], [200, "200"], [500, "500"],
   .val.accent { fill: var(--accent); }
   .ant { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }
   .ant.dim { opacity: 0.5; }
+  .ant.thin { stroke-width: 2.5; }
+  .ant.dashed { stroke-width: 2; stroke-dasharray: 6 5; opacity: 0.85; }
   .track { stroke: var(--border); stroke-width: 4; stroke-linecap: round; }
   .base, .box { fill: var(--raised); stroke: var(--text-2); stroke-width: 1.5; }
   .ln { fill: none; stroke: var(--text-3); stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; }

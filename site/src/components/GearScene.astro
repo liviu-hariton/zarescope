@@ -49,6 +49,12 @@ const places: Record<SceneId, At[]> = {
     { x: 240, y: 196, kind: "lost" },
     { x: 130, y: 16, kind: "sat" },
   ],
+  build: [
+    { x: 492, y: 26, kind: "antenna", end: true },
+    { x: 492, y: 132, kind: "antenna", end: true },
+    { x: 560, y: 346, kind: "antenna" },
+    { x: 1188, y: 346, kind: "antenna", end: true },
+  ],
   scanning: [
     { x: 338, y: 92, kind: "antenna", end: true },
     { x: 540, y: 346, kind: "source" },
@@ -64,7 +70,7 @@ const plane = "M12 2.8c.8 0 1.4.7 1.4 1.6v4.8l7 4.3v1.9l-7-2.1v4.4l2.3 1.7v1.5L1
 const planeAt = (x: number, y: number, deg: number, s = 1.5) => `translate(${x} ${y}) rotate(${deg}) scale(${s}) translate(-12 -12)`;
 // A small cross where a signal stops.
 const cross = (x: number, y: number) => `M${x - 5} ${y - 5} L${x + 5} ${y + 5} M${x + 5} ${y - 5} L${x - 5} ${y + 5}`;
-const href = (t: Tag) => (t.href ? routes[lang][t.href] : undefined);
+const href = (t: Tag) => (t.href ? routes[lang][t.href] + (t.hash ? `#${t.hash}` : "") : t.hash ? `#${t.hash}` : undefined);
 ---
 <figure class="plate-fig">
   <div class="plate">
@@ -155,6 +161,35 @@ const href = (t: Tag) => (t.href ? routes[lang][t.href] : undefined);
             <rect x="9.5" y="8.5" width="5" height="7" rx="1" /><rect x="2" y="9.5" width="5.5" height="5" rx="0.5" /><rect x="16.5" y="9.5" width="5.5" height="5" rx="0.5" /><path d="M7.5 12H9.5M14.5 12H16.5M12 15.5V18.5" />
           </g>
           <path class="sig draw-xr" d="M870 92 L606 298" style="--d: 0ms" />
+        </g>
+      )}
+
+      {scene === "build" && (
+        <g>
+          <path class="solid" d="M0 330 Q110 230 250 330 Z" />
+          <path class="ln" d="M98 282 L110 110 L122 282 M100 250 L120 215 L103 180 L117 145 M101 250 H119 M103 215 H117 M106 180 H114" />
+          <circle class="tx" cx="110" cy="106" r="4.5" />
+          <path class="solid" d="M440 330 V250 H600 V330 Z M430 252 L520 196 L610 252" />
+          <rect class="ln" x="462" y="272" width="26" height="28" />
+          <rect class="ln" x="552" y="290" width="24" height="40" />
+          <line class="pole" x1="520" y1="198" x2="520" y2="38" />
+          <path class="ant" d="M520 20 V36" />
+          <path class="ant thin" d="M520 38 L508 50 M520 38 L532 50" />
+          <path class="ant thin" d="M496 100 H544" />
+          <path class="ant thin" d="M520 102 L494 144 M520 102 L509 144 M520 102 L531 144 M520 102 L546 144" />
+          <line class="pole" x1="760" y1="330" x2="760" y2="306" />
+          <path class="ant" d="M708 304 H812" />
+          <line class="pole" x1="980" y1="330" x2="980" y2="204" />
+          <path class="ant thin" d="M962 212 H998 M962 290 H998 M962 212 C962 250 998 252 998 290 M998 212 C998 250 962 252 962 290" />
+          <path class="orbit" d="M650 250 Q700 70 920 30" />
+          <g class="sat" transform="translate(742 105) rotate(-35) scale(1.9) translate(-12 -12)">
+            <rect x="9.5" y="8.5" width="5" height="7" rx="1" /><rect x="2" y="9.5" width="5.5" height="5" rx="0.5" /><rect x="16.5" y="9.5" width="5.5" height="5" rx="0.5" /><path d="M7.5 12H9.5M14.5 12H16.5M12 15.5V18.5" />
+          </g>
+          <path class="tx" d={plane} transform={planeAt(1120, 66, -96)} />
+          <path class="sig draw-x" d="M112 108 L492 118" style="--d: 0ms" />
+          <path class="sig draw-xr" d="M1106 68 L528 30" style="--d: 120ms" />
+          <path class="sig draw-x" d="M748 118 L759 296" style="--d: 240ms" />
+          <path class="sig draw-x" d="M754 112 L972 206" style="--d: 360ms" />
         </g>
       )}
 

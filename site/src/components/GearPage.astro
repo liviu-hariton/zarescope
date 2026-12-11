@@ -4,12 +4,13 @@
 // A gear page (the hub or one goal): the title, the cross-section plate of
 // where its signal comes from, then the reading page with an "On this page"
 // rail like the guide's. The hub lists the goals under its plate; each goal
-// page ends with the others. All words come from src/i18n/gear.ts.
+// page ends with the others; the build page (antennas to make) is linked
+// under the hub's goals. All words come from src/i18n/gear.ts.
 import Base from "../layouts/Base.astro";
 import GearScene from "./GearScene.astro";
 import GearFigure from "./GearFigure.astro";
 import Icon from "./Icon.astro";
-import { gearGoals, gearText, type Block, type FigureId, type GearPageId } from "../i18n/gear";
+import { buildParts, formatPrice, gearGoals, gearText, partWhere, partsCost, type Block, type FigureId, type GearPageId, type PartsId } from "../i18n/gear";
 import { routes, type Lang } from "../i18n/ui";
 
 interface Props { lang: Lang; page: GearPageId }
@@ -19,20 +20,25 @@ const c = g[page];
 const r = routes[lang];
 const isHub = page === "gear";
 
-// Inline markup in the content: `value` and [label](url).
+// Inline markup in the content: `value`, [label](url) and {cost:id}, the
+// price of a parts list in the page's currency.
 const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 const inline = (s: string) =>
   esc(s)
     .replace(/`([^`]+)`/g, '<span class="val">$1</span>')
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" rel="noopener">$1</a>');
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2" rel="noopener">$1</a>')
+    .replace(/\{cost:([a-z]+)\}/g, (_, id: string) => `<span class="val">${formatPrice(lang, partsCost(id === "all" ? "all" : [id as PartsId]))}</span>`);
 const kind = (b: Block) => Object.keys(b)[0];
 
 const goalLinks = (ids: GearPageId[]) => ids.map((id) => ({ id, href: r[id], title: g[id].h1, sub: g[id].crumb }));
 const goals = goalLinks(gearGoals);
-const more = [
-  ...goalLinks(gearGoals.filter((id) => id !== page)),
-  { id: "gear" as GearPageId, href: r.gear, title: g.ui.basics, sub: g.ui.basicsSub },
-];
+// The build page ends with the four goals; a goal page with the other three and the basics.
+const more = page === "gear-build"
+  ? goals
+  : [
+      ...goalLinks(gearGoals.filter((id) => id !== page)),
+      { id: "gear" as GearPageId, href: r.gear, title: g.ui.basics, sub: g.ui.basicsSub },
+    ];
 const jsonLd = {
   "@context": "https://schema.org",
   "@type": isHub ? "CollectionPage" : "TechArticle",
@@ -61,6 +67,7 @@ const jsonLd = {
           <li><a href={x.href}><b>{x.title}</b><span class="mono">{x.sub}</span><Icon name="arrow-right" size={18} /></a></li>
         ))}
       </ul>
+      <a class="build" href={r["gear-build"]}><b>{g.ui.build}</b><span class="mono">{g.ui.buildSub}</span><Icon name="arrow-right" size={18} /></a>
     </nav>
   )}
 
@@ -77,6 +84,22 @@ const jsonLd = {
             switch (kind(b)) {
               case "p": return <p set:html={inline((b as { p: string }).p)} />;
               case "list": return <ul>{(b as { list: string[] }).list.map((li) => <li set:html={inline(li)} />)}</ul>;
+              case "h3": return <h3>{(b as { h3: string }).h3}</h3>;
+              case "steps": return <ol class="steps">{(b as { steps: string[] }).steps.map((li) => <li set:html={inline(li)} />)}</ol>;
+              case "parts": {
+                const id = (b as { parts: PartsId }).parts;
+                return (
+                  <div class="table-scroll">
+                    <table class="parts">
+                      <thead><tr><th scope="col">{g.ui.part}</th><th scope="col">{g.ui.where}</th><th scope="col" class="num">{g.ui.price}</th></tr></thead>
+                      <tbody>
+                        {buildParts[id].map((p) => <tr><td>{p[lang]}</td><td>{partWhere(lang, p.where)}</td><td class="num">{formatPrice(lang, p.lei)}</td></tr>)}
+                      </tbody>
+                      <tfoot><tr><td>{g.ui.total}</td><td /><td class="num">{formatPrice(lang, partsCost([id]))}</td></tr></tfoot>
+                    </table>
+                  </div>
+                );
+              }
               case "table": {
                 const t = (b as { table: { head: string[]; rows: string[][] } }).table;
                 return (
@@ -148,6 +171,16 @@ const jsonLd = {
   .goals :global(svg) { grid-row: 1 / 3; grid-column: 2; color: var(--accent); transition: transform var(--fast) var(--ease); }
   .goals a:hover :global(svg) { transform: translateX(3px); }
   .more { margin-top: var(--s8); }
+  .build {
+    display: grid; grid-template-columns: auto 1fr auto; align-items: baseline; column-gap: var(--s4);
+    padding: var(--s4); border-bottom: 1px solid var(--border); color: var(--text); text-decoration: none;
+    transition: background-color var(--fast) var(--ease);
+  }
+  .build:hover { background: var(--hover); color: var(--text); }
+  .build b { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+  .build .mono { font-size: 13px; color: var(--text-2); }
+  .build :global(svg) { align-self: center; color: var(--accent); transition: transform var(--fast) var(--ease); }
+  .build:hover :global(svg) { transform: translateX(3px); }
 
   .layout { display: grid; grid-template-columns: 240px minmax(0, 1fr); gap: clamp(32px, 6vw, 96px); padding-top: var(--s7); }
   .rail { position: sticky; top: calc(var(--top-h) + var(--s5)); align-self: start; margin-left: -12px; }
@@ -161,6 +194,17 @@ const jsonLd = {
   .gear section:first-child h2 { margin-top: 0; }
   .gear :global(.val) { font-family: var(--mono); font-size: 0.9em; font-variant-numeric: tabular-nums; color: var(--text); white-space: nowrap; }
   .gear table { font-variant-numeric: tabular-nums; }
+  .gear h3 { color: var(--text); font-size: 19px; margin-top: var(--s5); }
+  .steps { counter-reset: step; list-style: none; padding-left: 0; }
+  .steps li { counter-increment: step; position: relative; padding-left: 40px; }
+  .steps li::before {
+    content: counter(step); position: absolute; left: 0; top: 1px; width: 26px; height: 26px; display: grid; place-items: center;
+    border: 1px solid var(--border-strong); border-radius: 50%; font: 500 13px/1 var(--mono); color: var(--text-2);
+  }
+  .gear .num { text-align: right; white-space: nowrap; font-family: var(--mono); font-size: 14px; }
+  .parts td:first-child { width: auto; }
+  .parts tfoot td { color: var(--text); font-weight: 600; border-bottom: 0; }
+  .parts tfoot .num { color: var(--accent); }
   .table-scroll { overflow-x: auto; margin: var(--s4) 0 var(--s5); }
   .table-scroll table { margin: 0; }
   @media (max-width: 520px) { .table-scroll table { font-size: 15px; } .table-scroll td, .table-scroll th { padding-right: var(--s3); } }
@@ -184,6 +228,9 @@ const jsonLd = {
     .goals li:nth-child(n + 3) { border-top: 1px solid var(--border); }
   }
   @media (max-width: 520px) {
+    .build { grid-template-columns: 1fr auto; }
+    .build .mono { grid-row: 2; }
+    .build :global(svg) { grid-row: 1 / 3; grid-column: 2; }
     .goals { grid-template-columns: 1fr; }
     .goals li + li { border-left: 0; border-top: 1px solid var(--border); }
     .fig-plate { padding: var(--s3); }

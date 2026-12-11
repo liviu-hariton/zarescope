@@ -13,12 +13,12 @@ export const routes: Record<Lang, Record<PageId, string>> = {
   en: {
     home: "/", download: "/download/", started: "/download/started/", guide: "/guide/", privacy: "/privacy/",
     gear: "/gear/", "gear-fm-airband": "/gear/fm-airband/", "gear-aircraft": "/gear/aircraft/",
-    "gear-satellites": "/gear/satellites/", "gear-scanning": "/gear/nearby-signals/",
+    "gear-satellites": "/gear/satellites/", "gear-scanning": "/gear/nearby-signals/", "gear-build": "/gear/build/",
   },
   ro: {
     home: "/ro/", download: "/ro/descarca/", started: "/ro/descarca/a-inceput/", guide: "/ro/ghid/", privacy: "/ro/confidentialitate/",
     gear: "/ro/echipament/", "gear-fm-airband": "/ro/echipament/fm-aviatie/", "gear-aircraft": "/ro/echipament/avioane/",
-    "gear-satellites": "/ro/echipament/sateliti/", "gear-scanning": "/ro/echipament/semnale-din-jur/",
+    "gear-satellites": "/ro/echipament/sateliti/", "gear-scanning": "/ro/echipament/semnale-din-jur/", "gear-build": "/ro/echipament/construieste/",
   },
 };
 
