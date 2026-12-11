@@ -114,6 +114,15 @@ Settings parseSettings(std::string_view text, std::string& warning) {
     read(json, "onlineCatalogCheck", settings.onlineCatalogCheck, warning);
     read(json, "onlineSkyCheck", settings.onlineSkyCheck, warning);
     read(json, "onlineRoutes", settings.onlineRoutes, warning);
+    read(json, "onlineMap", settings.onlineMap, warning);
+    read(json, "mapTileUrl", settings.mapTileUrl, warning);
+    // HTTPS, and every field of a tile's address; anything else is ignored.
+    if (!settings.mapTileUrl.starts_with("https://") ||
+        settings.mapTileUrl.find("{z}") == std::string::npos ||
+        settings.mapTileUrl.find("{x}") == std::string::npos ||
+        settings.mapTileUrl.find("{y}") == std::string::npos) {
+        settings.mapTileUrl = Settings{}.mapTileUrl;
+    }
     return settings;
 }
 
@@ -147,6 +156,8 @@ std::string settingsToJson(const Settings& settings) {
     json["onlineCatalogCheck"] = settings.onlineCatalogCheck;
     json["onlineSkyCheck"] = settings.onlineSkyCheck;
     json["onlineRoutes"] = settings.onlineRoutes;
+    json["onlineMap"] = settings.onlineMap;
+    json["mapTileUrl"] = settings.mapTileUrl;
     return json.dump(2) + "\n";
 }
 

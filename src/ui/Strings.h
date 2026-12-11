@@ -566,6 +566,11 @@ enum class StringId {
     Pty31,
     KindStation,
     JournalStations,
+    OnlineMap,
+    OnlineMapNote,
+    MapCredit,
+    TipMap,
+    MapError,
     Count  // keep last
 };
 

@@ -32,6 +32,7 @@
 #include "dsp/AudioDemodulator.h"
 #include "integrations/Rtl433Runner.h"
 #include "online/OnlineService.h"
+#include "online/TileService.h"
 #include "sat/SatelliteService.h"
 #include "store/Journal.h"
 #include "ui/AboutView.h"
@@ -150,6 +151,9 @@ struct MainWindowServices {
     // Space weather, the sky check and the catalog check (Settings › Online
     // services); null when the app runs without them.
     online::OnlineService* online = nullptr;
+    // The map tiles under the radar (Settings › Online services); null
+    // without them.
+    online::TileService* tiles = nullptr;
     // False for a run whose automatic recording was switched on by a test
     // flag (--simulate-pass): that switch isn't saved.
     bool saveAutoRecord = true;

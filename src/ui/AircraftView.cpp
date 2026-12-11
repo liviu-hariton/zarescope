@@ -70,8 +70,10 @@ std::string AircraftView::routeTip(UiKit& ui, const std::string& callsign) const
 
 void AircraftView::draw(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::AircraftStore& store,
                         UnitSystem units, const std::vector<online::NearbyAircraft>* online,
-                        const std::map<std::string, online::Route>* routes) {
+                        const std::map<std::string, online::Route>* routes,
+                        online::TileService* tiles) {
     m_routes = routes;
+    m_tiles = tiles;
     if (m_selected && !store.aircraft().contains(*m_selected)) {
         m_selected.reset();
     }
@@ -303,8 +305,28 @@ void AircraftView::drawRadar(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::Air
                       centre.y - static_cast<float>(d * std::cos(b)) * scale);
     };
 
+    // The map, under everything else, inside the panel's border. Its square
+    // corners are then covered back to the panel's rounded ones.
+    if (m_tiles != nullptr) {
+        const float inset = ui.border();
+        const ImVec2 mapMin(pos.x + inset, pos.y + inset);
+        const ImVec2 mapMax(max.x - inset, max.y - inset);
+        m_map.draw(ui, *m_tiles, mapMin, mapMax, *station, range / radius, project);
+        // A rounded outline as thick as the corner radius, just outside the
+        // panel's own outline (same arc centres) and clipped to the panel:
+        // all it paints is the four corners outside the rounding.
+        const float r = ui.radius("lg");
+        drawList.PushClipRect(pos, max, true);
+        drawList.AddRect(ImVec2(pos.x - r * 0.5F, pos.y - r * 0.5F),
+                         ImVec2(max.x + r * 0.5F, max.y + r * 0.5F), ui.color("bg/base"), r * 1.5F,
+                         r);
+        drawList.PopClipRect();
+        drawList.AddRect(pos, max, ui.color("border/subtle"), ui.radius("lg"), ui.border());
+    }
+
     // Rings at quarters of the range, labelled; compass points.
-    const ImU32 ring = ui.color("border/subtle");
+    // Over the map, the rings and axes step up a tone to stay in front of it.
+    const ImU32 ring = ui.color(m_tiles != nullptr ? "border/input" : "border/subtle");
     const ImU32 label = ui.color("text/secondary");
     for (int q = 1; q <= 4; ++q) {
         const float r = radius * static_cast<float>(q) / 4.0F;
@@ -404,6 +426,10 @@ void AircraftView::drawRadar(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::Air
     }
     drawList.PopClipRect();
 
+    // The map's credit first, so it gets the mouse before the radar under it.
+    if (m_tiles != nullptr && m_map.drawCredit(ui, max, m_tiles->lastError())) {
+        m_creditClicked = true;
+    }
     // Click an aircraft to select it.
     ImGui::SetCursorScreenPos(pos);
     ImGui::InvisibleButton("##radar", size);

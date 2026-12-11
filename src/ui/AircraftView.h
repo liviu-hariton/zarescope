@@ -18,11 +18,16 @@
 // registration in the tooltip, and aircraft adsb.lol sees but this station
 // doesn't receive are drawn on the radar as small grey rings: never
 // selectable, never in the table, so the two never mix.
+//
+// With the map on (Settings › Online services), OpenStreetMap lies under the
+// radar (MapLayer), credited in its bottom-right corner.
 
 #pragma once
 
 #include "decoders/adsb/AircraftStore.h"
 #include "online/OnlineData.h"
+#include "online/TileService.h"
+#include "ui/MapLayer.h"
 #include "ui/UiKit.h"
 #include "ui/Units.h"
 
@@ -31,6 +36,7 @@
 #include <optional>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace zarescope::ui {
@@ -42,7 +48,10 @@ public:
     // callsign; null when there are none.
     void draw(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::AircraftStore& store,
               UnitSystem units, const std::vector<online::NearbyAircraft>* online = nullptr,
-              const std::map<std::string, online::Route>* routes = nullptr);
+              const std::map<std::string, online::Route>* routes = nullptr,
+              online::TileService* tiles = nullptr);
+    // True once after the map's credit was clicked (open the licence page).
+    bool takeCreditClick() { return std::exchange(m_creditClicked, false); }
 
 private:
     void drawTable(UiKit& ui, ImVec2 pos, ImVec2 size, const adsb::AircraftStore& store,
@@ -51,6 +60,9 @@ private:
                    UnitSystem units);
 
     std::optional<uint32_t> m_selected;
+    MapLayer m_map;
+    online::TileService* m_tiles = nullptr;  // this frame's; null with the map off
+    bool m_creditClicked = false;
     // This frame's sky check, by ICAO address (empty without one).
     std::unordered_map<uint32_t, const online::NearbyAircraft*> m_online;
     const std::map<std::string, online::Route>* m_routes = nullptr;  // this frame's

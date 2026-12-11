@@ -6,6 +6,7 @@
 
 #include "online/TileService.h"
 #include "online/Tiles.h"
+#include "ui/MapLayer.h"
 
 #include <doctest/doctest.h>
 
@@ -275,4 +276,16 @@ TEST_CASE("tiles: the service fetches what is wanted, once") {
         std::this_thread::sleep_for(5ms);
     }
     CHECK(service.lastError() == "offline");
+}
+
+TEST_CASE("tiles: recoloured to the theme") {
+    // White (OSM's land) stays the paper; black (labels) goes 80 % of the way
+    // to the ink; the result is opaque.
+    const ImU32 paper = IM_COL32(14, 19, 32, 255);
+    const ImU32 ink = IM_COL32(92, 100, 121, 255);
+    const std::vector<uint8_t> rgba{255, 255, 255, 255, 0, 0, 0, 255};
+    std::array<uint32_t, 2> out{};
+    ui::tintTile(rgba, out.data(), 2, paper, ink);
+    CHECK(out[0] == paper);
+    CHECK(out[1] == IM_COL32(14 + 62, 19 + 65, 32 + 71, 255));
 }

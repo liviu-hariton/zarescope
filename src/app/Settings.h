@@ -65,6 +65,12 @@ struct Settings {
     // Flight routes from adsb.im (callsigns and positions of the aircraft on
     // screen, over plain HTTP): off until the user turns it on.
     bool onlineRoutes = false;
+    // The map under the radar (OpenStreetMap tiles around the station, which
+    // tell its server roughly where the station is): off until turned on.
+    // The tile server's address is kept here so it can change without a
+    // release (online::kDefaultTileUrl); settings.json only, no control.
+    bool onlineMap = false;
+    std::string mapTileUrl = "https://tile.openstreetmap.org/{z}/{x}/{y}.png";
     bool operator==(const Settings&) const = default;
 };
 

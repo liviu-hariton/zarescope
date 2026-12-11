@@ -165,6 +165,7 @@ add_library(zarescope_ui STATIC
     ui/ChannelView.cpp
     ui/DeviceView.cpp
     ui/RdsView.cpp
+    ui/MapLayer.cpp
     ui/Guide.cpp
     ui/HelpView.cpp
     ui/theme/PlotTheme.cpp

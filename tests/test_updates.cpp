@@ -7,6 +7,7 @@
 #include "app/Settings.h"
 #include "app/UpdateCheck.h"
 #include "net/HttpGet.h"
+#include "online/Tiles.h"
 
 #include <doctest/doctest.h>
 
@@ -212,6 +213,8 @@ TEST_CASE("updates: the settings keep what the check found") {
     settings.onlineSpaceWeather = false;
     settings.onlineSkyCheck = true;
     settings.onlineRoutes = true;
+    settings.onlineMap = true;
+    settings.mapTileUrl = "https://tiles.example.org/{z}/{x}/{y}.png";
     std::string warning;
     const auto back = app::parseSettings(app::settingsToJson(settings), warning);
     CHECK(warning.empty());
@@ -228,6 +231,17 @@ TEST_CASE("updates: the settings keep what the check found") {
     CHECK(defaults.onlineCatalogCheck);
     CHECK_FALSE(defaults.onlineSkyCheck);
     CHECK_FALSE(defaults.onlineRoutes);
+    // The map tells OSM roughly where the station is: off. Its server is the
+    // one the tile service knows.
+    CHECK_FALSE(defaults.onlineMap);
+    CHECK(defaults.mapTileUrl == online::kDefaultTileUrl);
+    // A tile address that isn't HTTPS or lacks a field: back to the default.
+    for (const char* url : {"http://tile.openstreetmap.org/{z}/{x}/{y}.png",
+                            "https://tiles.example.org/{z}/{x}.png"}) {
+        const auto parsed =
+            app::parseSettings(std::string(R"({"mapTileUrl":")") + url + R"("})", warning);
+        CHECK(parsed.mapTileUrl == online::kDefaultTileUrl);
+    }
 
     // A hand-edited file with nonsense in it: ignored, not fatal.
     const auto odd = app::parseSettings(

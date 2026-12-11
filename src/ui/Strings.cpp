@@ -923,6 +923,24 @@ constexpr std::array<Entry, kStringCount> kStrings{{
     {StringId::Pty31, "Alarm", "Alarmă"},
     {StringId::KindStation, "FM station", "Post FM"},
     {StringId::JournalStations, "FM", "FM"},
+    {StringId::OnlineMap, "Map under the radar from OpenStreetMap",
+     "Hartă sub radar de la OpenStreetMap"},
+    {StringId::OnlineMapNote,
+     "Downloads the map tiles around the station when the Aircraft tab is open, so OpenStreetMap's "
+     "servers can tell roughly where the station is. Tiles are kept on this Mac and asked for "
+     "again only when they're out of date. Map data © OpenStreetMap contributors, ODbL.",
+     "Descarcă bucățile de hartă din jurul stației când e deschis tabul Avioane, așa că serverele "
+     "OpenStreetMap pot afla aproximativ unde e stația. Bucățile se păstrează pe acest Mac și se "
+     "cer din nou doar când s-au învechit. Date hartă © contribuitorii OpenStreetMap, ODbL."},
+    {StringId::MapCredit, "© OpenStreetMap contributors", "© contribuitorii OpenStreetMap"},
+    {StringId::TipMap,
+     "Map data from OpenStreetMap, under the Open Database License. Click to read the licence.",
+     "Datele hărții sunt de la OpenStreetMap, sub licența Open Database License. Clic pentru "
+     "licență."},
+    {StringId::MapError,
+     "Some map tiles couldn't be loaded ({}). Tiles already on this Mac are still shown.",
+     "Unele bucăți de hartă nu s-au putut încărca ({}). Cele deja pe acest Mac se afișează în "
+     "continuare."},
 }};
 
 constexpr bool rowsMatchIds() {

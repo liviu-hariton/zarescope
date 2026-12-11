@@ -14,6 +14,7 @@
 #include "integrations/Rtl433Runner.h"
 #include "net/HttpGet.h"
 #include "online/OnlineService.h"
+#include "online/TileService.h"
 #include "platform/AppMenu.h"
 #include "platform/AppPaths.h"
 #include "platform/Desktop.h"
@@ -206,6 +207,8 @@ struct App::State {
     std::unique_ptr<UpdateChecker> updates;
     // Space weather, the sky check and the catalog check (their own worker).
     std::unique_ptr<online::OnlineService> online;
+    // The map tiles under the radar (their own workers, idle until asked).
+    std::unique_ptr<online::TileService> tiles;
     // Answers "use my current location"; goes before the window, whose
     // callback it may still call (with "cancelled").
     std::unique_ptr<platform::LocationFinder> locationFinder;
@@ -452,6 +455,34 @@ App::App(const Options& options) : m_state(std::make_unique<State>()) {
         };
         s.online = std::make_unique<online::OnlineService>(std::move(options));
         services.online = s.online.get();
+    }
+    // The map under the radar: asked for only while the switch is on and the
+    // Aircraft tab is on screen, with the same identifiable User-Agent.
+    {
+        constexpr size_t kMaxTileBytes = size_t{1} << 20;
+        online::TileService::Options options;
+        options.directory = dataRoot / "online_cache" / "tiles";
+        options.urlTemplate = settings.mapTileUrl;
+        options.fetch = [userAgent](const std::string& url, const std::string& etag,
+                                    const std::string& lastModified) {
+            online::TileAnswer answer;
+            std::string error;
+            if (auto got = net::httpGetConditional(url, userAgent, kMaxTileBytes, etag,
+                                                   lastModified, error)) {
+                answer.status = static_cast<int>(got->status);
+                answer.body = std::move(got->body);
+                answer.headers = {.etag = got->etag,
+                                  .lastModified = got->lastModified,
+                                  .cacheControl = got->cacheControl,
+                                  .expires = got->expires,
+                                  .date = got->date};
+            } else {
+                answer.error = error;
+            }
+            return answer;
+        };
+        s.tiles = std::make_unique<online::TileService>(std::move(options));
+        services.tiles = s.tiles.get();
     }
     services.notify = [](const std::string& title, const std::string& body) {
         platform::notify(title, body);

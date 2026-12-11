@@ -1757,8 +1757,12 @@ void MainWindow::drawAircraftArea(ImVec2 origin, ImVec2 size) {
     const auto* routes = m_services.online != nullptr && m_online.switches.routes
                              ? &m_online.routes.byCallsign
                              : nullptr;
+    online::TileService* tiles = m_settings.onlineMap ? m_services.tiles : nullptr;
     m_aircraftView.draw(m_ui, inner, innerSize, m_aircraft, unitSystemFromKey(m_settings.units),
-                        sky, routes);
+                        sky, routes, tiles);
+    if (m_aircraftView.takeCreditClick() && m_services.openUrl) {
+        m_services.openUrl("https://www.openstreetmap.org/copyright");
+    }
 }
 
 void MainWindow::applyAdsbPreset() {
@@ -2648,6 +2652,8 @@ void MainWindow::drawOnlineSettings() {
     secondaryText(m_ui.tr(StringId::OnlineSkyNote));
     ImGui::Checkbox(cstr(m_ui.tr(StringId::OnlineRoutes)).c_str(), &m_settings.onlineRoutes);
     secondaryText(m_ui.tr(StringId::OnlineRoutesNote));
+    ImGui::Checkbox(cstr(m_ui.tr(StringId::OnlineMap)).c_str(), &m_settings.onlineMap);
+    secondaryText(m_ui.tr(StringId::OnlineMapNote));
 }
 
 // Settings › Updates: the daily check (off by default), what it sends, a
