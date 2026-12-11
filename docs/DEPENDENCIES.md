@@ -16,6 +16,7 @@ Every third-party component, with its version, licence and reason. A new depende
 | [sgp4](https://github.com/dnwrnr/sgp4) | 3.0 (2026-09) | Apache-2.0 | SGP4/SDP4 orbit propagation from TLEs (Vallado 2006) | FetchContent, `libsgp4/*.cpp` built as `zs_sgp4` |
 | [libcurl](https://curl.se) | the system's (macOS SDK) | curl (MIT-style) | TLE downloads from CelesTrak, the update check and the online services (`src/net/HttpGet`) | `find_package(CURL)`; on Linux and Windows a system or vcpkg package |
 | [SQLite](https://sqlite.org) | the system's (macOS SDK, 3.54 at build time) | Public domain | The journal | `find_package(SQLite3)`; on Linux and Windows a system or vcpkg package |
+| [stb_image](https://github.com/nothings/stb) | 2.34 (commit 6b5799b, 2026-11-19; stb has no release tags) | MIT or public domain (Unlicense) | Decoding the map's PNG tiles, on every platform | FetchContent, built as `zs_stb_image` with `STBI_ONLY_PNG` and `STBI_NO_STDIO` |
 | [libusb](https://libusb.info) | 1.0.30 (via [libusb-cmake](https://github.com/libusb/libusb-cmake) v1.0.30-0) | LGPL-2.1-or-later | USB access for librtlsdr | FetchContent, built static for our deployment target (Homebrew's static library targets the newest macOS only) |
 
 ## Tests only
@@ -52,6 +53,7 @@ Asked over HTTPS (adsb.im: HTTP, as it asks) by `src/online/OnlineService` with 
 | [SatNOGS DB](https://db.satnogs.org) (Libre Space Foundation) | CC BY-SA 4.0 | the transmitters of each catalog satellite, once a day | on (sends only NORAD ids) |
 | [adsb.im](https://adsb.im) | not published (non-commercial use, per its API messages) | `POST http://adsb.im/api/0/routeset` with the callsigns and positions of the aircraft on screen, at most every 30 s, plain HTTP as it asks | off (sends aircraft positions near the station) |
 | [adsb.lol](https://www.adsb.lol) | ODbL 1.0 | `/v2/point/<lat>/<lon>/100`, every 5 min while the Aircraft tab is open; 500 requests a day per IP without a key | off (sends the station rounded to 0.1°) |
+| [OpenStreetMap](https://www.openstreetmap.org) standard tiles (OSMF) | data ODbL 1.0, "© OpenStreetMap contributors" | `https://tile.openstreetmap.org/{z}/{x}/{y}.png`, only the tiles on screen while the Aircraft tab is open, cached as the [tile usage policy](https://operations.osmfoundation.org/policies/tiles/) asks (read 2026-12-11) | off (the tiles around the station show roughly where it is) |
 
 Attribution is shown in the app: next to the data (sky check tooltip, SatNOGS tooltip, Settings) and in About.
 

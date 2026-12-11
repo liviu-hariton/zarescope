@@ -279,3 +279,11 @@ The band survey (DECISIONS.md, 2026-12-11), between Satellites and Journal (⌘5
 - **Right:** a live chip with a dot, "Traffic report", while one is on air; a warning chip during an alarm (or its test); then `station clock 16:05` in mono/small, text/secondary.
 - **Tooltip** on the row: the whole radiotext, what RDS is, the station's code (four hex digits), whether it carries traffic reports, and its other frequencies.
 - **Journal:** the kind "FM station", a live dot like the other things heard on the air; the filter adds "FM".
+
+## 17. Map under the radar (added 2026-12-11)
+
+- **Where.** Inside the Aircraft tab's radar panel, under everything else, only with Settings › Online services › Map on and a station set. It fills the panel (inside its 1-px border; the corners keep the panel's lg rounding) and follows the radar's range; it has no controls of its own.
+- **Colour.** Every tile is recoloured to the theme: its darkness (1 − lightness) mixes bg/surface towards text/disabled at 0.8. Land stays at the surface, water and roads are faint, place names legible but quieter than the aircraft labels (accent, text/primary). No hue from the tiles survives.
+- **Over it.** Rings and the axes step up from border/subtle to border/input so they stay in front; aircraft, trails, labels and the sky check's grey rings are unchanged.
+- **Credit.** "© OpenStreetMap contributors" (RO: "© contribuitorii OpenStreetMap") in mono/small, text/secondary, 8 px from the bottom-right corner, on a bg/surface plate with radius xs so it reads over any tile; hover: text/primary, underline, hand cursor; click opens openstreetmap.org/copyright. Tooltip: the licence, and why tiles are missing when some couldn't be loaded.
+- **Settings.** A checkbox "Map under the radar from OpenStreetMap" with one secondary sentence on what it sends (the Online services pattern).

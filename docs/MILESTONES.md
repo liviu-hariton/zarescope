@@ -291,3 +291,7 @@ Approved on 2026-12-10. Three parts, in order, each tested on synthetic signals 
 - [x] **Decoder.** `src/decoders/rds`: the 57 kHz subcarrier, biphase symbols, differential bits, blocks with 1–2-bit burst correction; groups 0A/0B, 2A/2B and 4A. Tested exactly on synthetic RDS through the whole wideband FM chain. DECISIONS.md, 2026-12-11.
 - [x] **In the app.** In wideband FM, the Spectrum tab shows the station's name, programme type and radiotext on a row over the plot, a chip during a traffic report or an alarm, and the station's clock; the tooltip adds its code and other frequencies. The journal keeps one row per station per day. `--listen MHZ` starts on a station; zarescope-synth's recording and `--simulate-band` carry RDS.
 - [x] **Live check** on a strong local station, then a weaker one, with the V4: closed on 2026-12-11, ahead of the run itself, which comes soon after the release.
+
+## v2 — map under the radar (in progress, 2026-12-11)
+
+- [x] **OpenStreetMap tiles under the Aircraft tab's radar.** Off by default (Settings › Online services; the tiles show roughly where the station is). Only the tiles on screen, following the radar's range; cached as the tile usage policy asks (headers, 7 days without them, conditional requests, stale tiles offline); recoloured to the theme and drawn through the radar's projection; "© OpenStreetMap contributors" in the corner, linked to the licence. DECISIONS.md, 2026-12-11.

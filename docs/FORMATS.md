@@ -214,6 +214,24 @@ A damaged file is ignored, and the TLE is fetched again.
 
 A damaged or unknown file is ignored and fetched again. The sky check (adsb.lol) is never cached: it is about now.
 
+## Map tile cache (written and read)
+
+`online_cache/tiles/<z>/<x>/<y>.png` is a tile as the server sent it (OpenStreetMap's standard 256-px tiles), and `<y>.json` beside it says how long it may be used, written by `src/online/Tiles` (atomically, `.part` then rename):
+
+```json
+{
+  "etag": "\"615a26e059de49a6b2a9a8b90eb7597c\"",
+  "fetched": "2026-12-11T00:43:37Z",
+  "freshUntil": "2026-12-12T03:05:24Z",
+  "lastModified": ""
+}
+```
+
+- **`freshUntil`.** Until then the tile is used without asking: from the answer's Cache-Control max-age, else Expires (measured from Date), else 7 days.
+- **`etag`, `lastModified`.** Sent back (If-None-Match, If-Modified-Since) once the tile is stale; a 304 answer renews `freshUntil` and keeps the file.
+
+A tile without its `.json`, or a file that isn't a PNG, counts as missing. Nothing prunes the folder: a view at the radar's ranges is a few dozen tiles of 10–40 KB.
+
 ## Pass products (written)
 
 One folder per pass in `~/Library/Application Support/Zarescope/products/`, named by AOS (UTC) and satellite: `2026-11-12_0330Z_Meteor-M_N2-4/`.
@@ -274,7 +292,9 @@ The baseband recording (in `recordings/`, the usual `.cu8` + sidecar) is deleted
   "onlineSpaceWeather": true,
   "onlineCatalogCheck": true,
   "onlineSkyCheck": false,
-  "onlineRoutes": false
+  "onlineRoutes": false,
+  "onlineMap": false,
+  "mapTileUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 }
 ```
 
@@ -299,6 +319,8 @@ The baseband recording (in `recordings/`, the usual `.cu8` + sidecar) is deleted
 | `onlineCatalogCheck` | compare the catalog with SatNOGS DB (on by default; sends only the catalog's NORAD ids) |
 | `onlineSkyCheck` | ask adsb.lol what is flying near the station (off by default; sends the station rounded to 0.1°) |
 | `onlineRoutes` | ask adsb.im for the routes of the aircraft on screen (off by default; sends their callsigns and positions over plain HTTP) |
+| `onlineMap` | OpenStreetMap under the radar (off by default; the tiles around the station tell the tile server roughly where it is) |
+| `mapTileUrl` | the tile server's address, with `{z}`, `{x}` and `{y}`; HTTPS only, else the default. No control in the app |
 
 Unknown keys are ignored; a missing or invalid value keeps its default.
 

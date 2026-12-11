@@ -42,6 +42,7 @@ These rules hold:
 | `zarescope_adsb` | `ModeS`, `Cpr`, `ModeSDemodulator`, `AircraftStore`, `Encoder` | `zarescope_dsp` |
 | `zarescope_rds` | `Rds` (blocks, `BlockSync`, characters, the test encoder), `Demodulator`, `Station` | `zarescope_dsp` |
 | `zarescope_net` | `httpGet`: one small HTTPS download, size-capped, HTTPS-only redirects | libcurl (system) |
+| `zarescope_online` | `OnlineData` (the services' answers), `OnlineService` (space weather, catalog check, sky check, routes), `Tiles` and `TileService` (the map) | `zarescope_adsb`, `zarescope_device` (timestamps), nlohmann/json, stb_image |
 | `zarescope_sat` | `SatCatalog`, `Orbit` (TLE, propagator, passes), `SatelliteService`, `PassScheduler` | sgp4, `zarescope_net`, nlohmann/json, `zarescope_device` (timestamps) |
 | `zarescope_audio` | `AudioOutput`, `AudioRing` | miniaudio |
 | `zarescope_device` | `SampleSource`, `RtlSdrSource`, `FileSource`, `IqMetadata`, `IqRecorder`, `DeviceIdentity`, `Presets`, `Receiver` | `zarescope_dsp`, `zarescope_audio`, librtlsdr (static), libusb (static), nlohmann/json |
@@ -148,6 +149,16 @@ Groups go to the UI through an `SpscSlots` queue (`Receiver::drainRds`), tagged 
   - Positions decode globally from an even/odd pair within 10 s, then locally against the last fix (or the station).
   - Jumps of more than 600 km are rejected.
 - **Encoder.** Builds DF17 messages and modulates them into IQ, for tests and demo recordings only. Nothing is ever transmitted.
+
+## The map under the radar (`src/online/Tiles`, `src/online/TileService`, `src/ui/MapLayer`)
+
+With Settings › Online services › Map on, the Aircraft tab's radar lies on OpenStreetMap tiles (DECISIONS.md, 2026-12-11):
+
+1. **Which tiles.** `MapLayer` picks the zoom whose tile pixels match the radar's km per pixel (`zoomFor`) and the tiles covering the panel (`tilesAround`, nearest the station first). Those it lacks go to `TileService::want`, which replaces the previous list.
+2. **Fetching.** Two `TileService` workers take them from `TileStore`: the disk cache while fresh, else the server (conditionally when stale; a stale tile still serves when offline). They decode the PNG (stb_image) and leave the pixels for the UI. A tile that failed waits 5 minutes.
+3. **Drawing.** On the UI thread, each tile goes into one of 64 ImGui textures (the waterfall's user-texture mechanism), recoloured to the theme (`tintTile`), and is drawn in 4 × 4 pieces through the radar's projection, under the rings and aircraft. The credit is drawn before the radar's own button, so it gets the mouse.
+
+`net::httpGetConditional` sends the validators and returns the cache headers; the tests replace the download with a function and need no network.
 
 ## Satellites (`src/sat`)
 
