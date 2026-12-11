@@ -277,7 +277,7 @@ Started on 2026-12-10, on request. Each service has its own switch in Settings �
 - [x] **Flight routes (0.13.0).** Off by default. Routes from adsb.im in the aircraft tooltips and radar labels, over plain HTTP as the service asks. DECISIONS.md, 2026-12-10.
 - [x] **Gear pages on the website.** Antennas and setup for each goal, EN and RO. DECISIONS.md, 2026-12-10.
 
-## v2 — signal scanner (in progress, 2026-12-11)
+## v2 — signal scanner (0.14.0) ✅ (2026-12-11; live checks with the V4 pending)
 
 Approved on 2026-12-10. Three parts, in order, each tested on synthetic signals first and then live with the stick. Receive-only: digital or encrypted voice (DMR, TETRA) is labelled, never decoded.
 
@@ -286,7 +286,7 @@ Approved on 2026-12-10. Three parts, in order, each tested on synthetic signals 
 - [x] **Devices via rtl_433.** The Scanner tab's Devices page: rtl_433 (installed separately) is fed a 240 kS/s slice of the receiver's own samples around 433.92 or 868.3 MHz, so the stick is never handed over and everything else keeps running. Each device is listed with its id, latest readings, SNR and messages heard, and logged in the journal (one row per device a day). Without rtl_433 the page says how to install it. `--devices 433` starts it; `--simulate-band` has two simulated thermometers that the real rtl_433 decodes. DECISIONS.md, 2026-12-11. Live check with the V4 pending.
 
 
-## v2 — RDS ✅ (2026-12-11)
+## v2 — RDS (0.14.0) ✅ (2026-12-11)
 
 - [x] **Decoder.** `src/decoders/rds`: the 57 kHz subcarrier, biphase symbols, differential bits, blocks with 1–2-bit burst correction; groups 0A/0B, 2A/2B and 4A. Tested exactly on synthetic RDS through the whole wideband FM chain. DECISIONS.md, 2026-12-11.
 - [x] **In the app.** In wideband FM, the Spectrum tab shows the station's name, programme type and radiotext on a row over the plot, a chip during a traffic report or an alarm, and the station's clock; the tooltip adds its code and other frequencies. The journal keeps one row per station per day. `--listen MHZ` starts on a station; zarescope-synth's recording and `--simulate-band` carry RDS.
