@@ -5,6 +5,7 @@ How a `Zarescope.app` for other Macs is built, checked and installed. One comman
 ```bash
 tools/package.sh               # Release build, tests, ad-hoc signature, checks, zip + dmg
 tools/package.sh --skip-tests
+tools/package.sh --notarize    # Developer ID signature, notarized by Apple (setup below)
 ```
 
 The output lands in `build-release/dist/Zarescope-<version>-arm64.zip` and `.dmg`.
@@ -33,10 +34,9 @@ Every third-party library (GLFW, Dear ImGui, ImPlot, KissFFT, librtlsdr, libusb,
 ## Installing on another Mac
 
 1. Open the `.dmg` and drag Zarescope to Applications (or unzip the `.zip` there).
-2. **The first time.** The app is signed ad hoc, not by a Developer ID, so Gatekeeper blocks it when it came from a download or another Mac.
-   - **macOS 15 and later.** Open it once; macOS refuses. Then go to System Settings → Privacy & Security, find "Zarescope was blocked", and click **Open Anyway**.
-   - **macOS 14.** Right-click the app, choose Open, then Open again.
-   - **Or, in Terminal**, for an app you built yourself: `xattr -dr com.apple.quarantine /Applications/Zarescope.app`.
+2. **The first time.**
+   - **A notarized copy** (every release since 0.16.1): open it, and confirm once that it was downloaded from the internet.
+   - **An ad-hoc copy** (0.16.0 and earlier, or `tools/package.sh` without `--notarize`): Gatekeeper blocks it when it came from a download or another Mac. On macOS 15 and later, open it once, then go to System Settings → Privacy & Security and click **Open Anyway**. On macOS 14, right-click it, choose Open, then Open again. For an app you built yourself, `xattr -dr com.apple.quarantine /Applications/Zarescope.app` does the same.
 3. **For satellite images**, install SatDump: `brew install --cask satdump`. Everything else works without it.
 4. **Use my current location** (Settings) makes macOS ask for permission once. If the answer is no, or Location Services are off, the app says where to change it; typing the coordinates still works.
 5. **The first notification** (five minutes before a pass) asks for permission. If it's refused, the countdown in the app still works.
@@ -51,20 +51,33 @@ Every third-party library (GLFW, Dear ImGui, ImPlot, KissFFT, librtlsdr, libusb,
   - `journal.sqlite`
 - **Uninstalling.** Delete the app and that folder.
 
-## On hold: Developer ID signing and notarization
+## Developer ID signing and notarization
 
-Decided on 2026-11-12: not now. When it is wanted, the steps are:
+`tools/package.sh --notarize` signs with a Developer ID certificate and has Apple notarize the result, so the app opens on other Macs without the Open Anyway step. This is for distribution outside the App Store: it needs no App Store Connect listing, no App Review and no sandbox. Notarization is an automated malware scan.
 
-1. **Get a certificate.** A paid Apple Developer account, and a "Developer ID Application" certificate in the login keychain.
-2. **Sign.** Use that identity instead of `-`, with a timestamp: `codesign --force --sign "Developer ID Application: <name> (<team>)" --options runtime --timestamp Zarescope.app`. The hardened runtime is already on. No entitlements are needed, because nothing is sandboxed, there's no JIT and no microphone.
-3. **Notarize** the `.zip` or `.dmg` with `xcrun notarytool submit … --wait`, using an app-specific password or an API key.
-4. **Staple.** Attach the ticket to the `.dmg` (and the `.app`) with `xcrun stapler staple`, so Gatekeeper accepts it offline.
+**One-time setup:**
 
-`tools/package.sh` would take the identity from an environment variable and add steps 3–4. Nothing else in the build changes.
+1. **Certificate.** In Xcode › Settings › Accounts, select the team, then Manage Certificates › + › Developer ID Application. Only the team's Account Holder can create it. If that is someone else, make a certificate request in Keychain Access, have them create the certificate from it at developer.apple.com, and open the `.cer` on this Mac. The certificate carries the team's legal name, which anyone can read in the app's signature. Back it up with its private key as a password-protected `.p12`, outside the repository.
+2. **Notary credentials.** Make an app-specific password at account.apple.com for an Apple Account in the team, then store it in the keychain. The command asks for the password, so it stays out of the shell history:
+
+   ```bash
+   xcrun notarytool store-credentials zarescope --apple-id <apple-id> --team-id <team-id>
+   ```
+
+**What `--notarize` adds:**
+
+1. Before the build, it checks that the certificate and the credentials work.
+2. It signs the app with the certificate and Apple's secure timestamp; the hardened runtime and the location entitlement stay as they are.
+3. It notarizes the app and staples the ticket to it, then packs the `.zip` and the `.dmg` from the stapled app.
+4. It signs, notarizes and staples the `.dmg`. Gatekeeper (`spctl`) must accept both.
+
+If Apple rejects a file, the script prints Apple's log and stops. `ZARESCOPE_SIGN_IDENTITY` chooses between several certificates, and `ZARESCOPE_NOTARY_PROFILE` names another credentials profile.
+
+Releases are always built with `--notarize`: the website, the README and the user guide say the app is notarized.
 
 ## Publishing a release and the website
 
-1. `tools/package.sh` builds and checks the disk image and the zip (above).
+1. `tools/package.sh --notarize` builds and checks the disk image and the zip (above).
 2. `tools/publish-release.sh` tags `v<version>` and creates the GitHub release with both files and their SHA-256 (needs the GitHub CLI, signed in: `gh auth login`).
 3. `tools/deploy-site.sh` rebuilds the website, so its Download button names the new version, and copies it to zarescope.eu.
 
