@@ -14,13 +14,13 @@
 
 ## Status
 
-**Version 0.16.0** is the latest release: every v1 milestone (M0–M7) is built and tested on synthetic signals, recordings and a simulated satellite pass with the real SatDump, including the antenna profile added to M5, and the online services, the scanner, RDS and the map under the radar are in.
+**Version 0.16.1** is the latest release: every v1 milestone (M0–M7) is built and tested on synthetic signals, recordings and a simulated satellite pass with the real SatDump, including the antenna profile added to M5, and the online services, the scanner, RDS and the map under the radar are in.
 
-With a live receiver (an RTL-SDR Blog V4), the spectrum, waterfall and listening (M1, M2) are checked; aircraft (M3), a real Meteor pass (M5), the end-to-end first use (M6) and the scanner are still to be checked live. [docs/MILESTONES.md](docs/MILESTONES.md) has the criterion-by-criterion state.
+It is tested live with a receiver (an RTL-SDR Blog V4), and it works. [docs/MILESTONES.md](docs/MILESTONES.md) has the criterion-by-criterion state.
 
 ## Download
 
-macOS 14 (Sonoma) or later, Apple Silicon: the `.dmg` from the [latest release](https://github.com/liviu-hariton/zarescope/releases/latest), or from [zarescope.eu/download](https://zarescope.eu/download/). The app isn't notarized yet, so macOS asks for confirmation the first time; [docs/RELEASE.md](docs/RELEASE.md#installing-on-another-mac) has the steps.
+macOS 14 (Sonoma) or later, Apple Silicon: the `.dmg` from the [latest release](https://github.com/liviu-hariton/zarescope/releases/latest), or from [zarescope.eu/download](https://zarescope.eu/download/). The app is signed with a Developer ID and notarized by Apple.
 
 Two free programs add to it, each installed once and optional: SatDump for satellite images (`brew install --cask satdump`) and rtl_433 for the scanner's sensors (`brew install rtl_433`). Without them, everything else works, and the tab that needs one says how to install it.
 
@@ -68,7 +68,7 @@ Recordings are saved to `~/Library/Application Support/Zarescope/recordings/` as
 
 **Website:** https://zarescope.eu, built from `site/` (Astro). See [docs/RELEASE.md](docs/RELEASE.md#the-website) for previewing, screenshots and deploying.
 
-**A copy for another Mac:** `tools/package.sh` builds, signs (ad hoc) and checks a Release `Zarescope.app` and packs it as a `.zip` and a `.dmg` in `build-release/dist/`; [docs/RELEASE.md](docs/RELEASE.md) explains how to open it there the first time.
+**A copy for another Mac:** `tools/package.sh` builds, signs (ad hoc, or with a Developer ID and Apple's notarization: `--notarize`) and checks a Release `Zarescope.app` and packs it as a `.zip` and a `.dmg` in `build-release/dist/`; [docs/RELEASE.md](docs/RELEASE.md) explains how to open it there the first time.
 
 The user guide is in the app (Help tab, ⌘?) and in [resources/help](resources/help/guide.en.md). Every command is in the macOS menu bar with its shortcut; `--print-menus` prints the structure.
 

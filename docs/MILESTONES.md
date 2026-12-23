@@ -256,7 +256,6 @@ SatDump 1.2.2 was installed with `brew install --cask satdump`, and its command 
 
 **Left for later.**
 
-- Developer ID signing and notarization (on hold, 2026-11-12).
 - Opening `.cu8` files from Finder (a document type) isn't there yet.
 
 ## After M7 — within v1 (0.9.0, 0.10.0, 0.11.0, 0.12.0) ✅ (2026-11-12)
@@ -304,3 +303,8 @@ Approved on 2026-12-10. Three parts, in order, each tested on synthetic signals 
 ## v2 — map under the radar (0.15.0) ✅ (2026-12-11)
 
 - [x] **OpenStreetMap tiles under the Aircraft tab's radar.** Off by default (Settings › Online services; the tiles show roughly where the station is). Only the tiles on screen, following the radar's range; cached as the tile usage policy asks (headers, 7 days without them, conditional requests, stale tiles offline); recoloured to the theme and drawn through the radar's projection; "© OpenStreetMap contributors" in the corner, linked to the licence. DECISIONS.md, 2026-12-11.
+
+## 0.16.1 — Notarized, tested live ✅ (2026-12-24)
+
+- [x] Signed with a Developer ID and notarized by Apple (`tools/package.sh --notarize`); the disk image and the app carry their tickets, and Gatekeeper accepts both.
+- [x] **Live test.** The user tested the app with the stick and reports that it works (2026-12-24). The criteria above marked 🟡 keep their original notes: no per-criterion results were recorded.

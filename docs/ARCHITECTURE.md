@@ -1,6 +1,6 @@
 # Zarescope architecture
 
-This describes what exists today: version 0.16.0, with all of v1 (M0–M7, including M5's antenna profile) and, from v2, the online services, the signal scanner, RDS and the map under the radar. Each milestone adds its part here when it lands ([MILESTONES.md](MILESTONES.md)).
+This describes what exists today: version 0.16.1, with all of v1 (M0–M7, including M5's antenna profile) and, from v2, the online services, the signal scanner, RDS and the map under the radar. Each milestone adds its part here when it lands ([MILESTONES.md](MILESTONES.md)).
 
 ## Threads and data flow
 
