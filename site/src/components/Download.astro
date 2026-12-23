@@ -1,8 +1,8 @@
 ---
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The download page: the disk image, what it needs, and the one-time macOS
-// confirmation an app that isn't notarized asks for.
+// The download page: the disk image, what it needs, and how to open it
+// the first time.
 import Base from "../layouts/Base.astro";
 import DownloadButton from "./DownloadButton.astro";
 import Icon from "./Icon.astro";
@@ -25,7 +25,7 @@ const d = s.downloadPage;
         <DownloadButton lang={lang} />
         <span class="file mono">{s.fileLine(version)}</span>
       </div>
-      <p class="early">{s.early}</p>
+      <p class="tested">{s.tested}</p>
     </header>
 
     <section id="mac" class="mac" aria-labelledby="mac-title">
@@ -63,8 +63,8 @@ const d = s.downloadPage;
   .lede { color: var(--text-2); font-size: 20px; margin-top: var(--s4); }
   .get { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); margin-top: var(--s6); }
   .file { font-size: 14px; color: var(--text-3); }
-  .early { margin-top: var(--s4); color: var(--text-2); font-size: 15px; padding-left: 18px; position: relative; }
-  .early::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 8px; height: 8px; border-radius: 50%; background: var(--pass); }
+  .tested { margin-top: var(--s4); color: var(--text-2); font-size: 15px; padding-left: 18px; position: relative; }
+  .tested::before { content: ""; position: absolute; left: 0; top: 0.6em; width: 8px; height: 8px; border-radius: 50%; background: var(--success); }
   .mac { display: none; }
   @media (hover: none) and (pointer: coarse) { .mac { display: block; } }
   section { margin-top: var(--s8); }

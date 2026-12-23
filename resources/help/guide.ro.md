@@ -189,7 +189,7 @@ Setările se salvează pe măsură ce le schimbi.
 | Nu apar avioane | Folosește presetarea ADS-B, ca stickul să meargă la 2 MS/s pe 1090 MHz. Pune antena lângă o fereastră, cât mai sus. |
 | Un pasaj n-a dat nicio imagine | Semnalul a fost prea slab: așteaptă un pasaj mai înalt (peste 40°) și folosește dipolul în V orizontal, afară, sub cerul liber. Logul pasajului e în dosarul lui (Arată logul). |
 | Folosește locația mea actuală nu merge | Pornește Serviciile de localizare pentru Zarescope în System Settings › Privacy & Security sau scrie coordonatele. |
-| macOS nu deschide aplicația | Prima dată, deschide System Settings › Privacy & Security și apasă Open Anyway. |
+| macOS nu deschide aplicația | Zarescope cere un Mac cu Apple Silicon și macOS 14 sau mai nou. Dacă macOS spune că nu poate verifica aplicația sau că e deteriorată, descarc-o din nou de pe zarescope.eu. |
 
 <!-- id: glossary -->
 ## Cuvinte folosite aici

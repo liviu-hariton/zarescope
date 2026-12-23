@@ -189,7 +189,7 @@ Settings are saved as you change them.
 | No aircraft | Use the ADS-B preset, so the stick runs at 2 MS/s on 1090 MHz. Put the antenna by a window, as high as you can. |
 | A pass gave no image | The signal was too weak: wait for a higher pass (above 40°), and use the V-dipole horizontally, outdoors, under open sky. The pass's log is in its folder (Show log). |
 | Use my current location fails | Turn on Location Services for Zarescope in System Settings › Privacy & Security, or type the coordinates. |
-| macOS won't open the app | The first time, open System Settings › Privacy & Security and click Open Anyway. |
+| macOS won't open the app | Zarescope needs an Apple Silicon Mac on macOS 14 or later. If macOS says it can't check the app or that it's damaged, download it again from zarescope.eu. |
 
 <!-- id: glossary -->
 ## Words used here

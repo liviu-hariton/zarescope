@@ -23,11 +23,17 @@ command -v gh >/dev/null || { echo "Install the GitHub CLI: brew install gh && g
 
 SHA_DMG="$(shasum -a 256 "$DMG" | cut -d' ' -f1)"
 SHA_ZIP="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
+# A stapled ticket is the proof that Apple notarized the disk image.
+if xcrun stapler validate -q "$DMG" >/dev/null 2>&1; then
+    FIRST_OPEN="The app is signed with a Developer ID and notarized by Apple."
+else
+    FIRST_OPEN="The app isn't notarized yet: the first time, open it, then go to System Settings → Privacy & Security and click Open Anyway. Details: https://zarescope.eu/download/"
+fi
 NOTES="Zarescope $VERSION for macOS 14 (Sonoma) or later, on Apple Silicon.
 
-An early version: tested on recordings and simulated signals, with live tests under way.
+Tested live with an RTL-SDR stick (RTL-SDR Blog V4).
 
-The app isn't notarized yet: the first time, open it, then go to System Settings → Privacy & Security and click Open Anyway. Details: https://zarescope.eu/download/
+$FIRST_OPEN
 
 For satellite pictures, install SatDump separately: \`brew install --cask satdump\`.
 
@@ -36,6 +42,7 @@ SHA-256:
 - \`$SHA_ZIP\`  Zarescope-$VERSION-arm64.zip"
 
 echo "Publishing $TAG with $(basename "$DMG") and $(basename "$ZIP")"
+echo "$FIRST_OPEN"
 if [[ "${1:-}" != "--yes" ]]; then
     read -r -p "Continue? [y/N] " answer
     [[ "$answer" == "y" || "$answer" == "Y" ]] || { echo "Cancelled."; exit 0; }
